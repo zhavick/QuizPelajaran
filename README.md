@@ -1,0 +1,209 @@
+# 🌟 QuizPelajaran — Platform Game Kuis Edukasi Multi-Jenjang & Multi-Semester
+
+[![.NET 8.0](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/)
+[![Tests](https://img.shields.io/badge/Tests-53%20Passed-brightgreen.svg)]()
+[![Target Client](https://img.shields.io/badge/Client-Apple%20iPad%201%20(iOS%205.1.1)%20%2B%20Modern%20Web-orange.svg)]()
+[![Database](https://img.shields.io/badge/Database-SQLite%20(WAL%20Mode)-lightgrey.svg)]()
+[![Customized for](https://img.shields.io/badge/School-SDIT%20Darul%20Hikmah-emerald.svg)]()
+
+**QuizPelajaran** adalah platform game kuis edukasi interaktif berbasis web yang dirancang khusus untuk memadukan **backend modern berperforma tinggi (.NET 8 Minimal API + SQLite)** dengan **antarmuka game ramah perangkat lawas (*Apple iPad 1 iOS 5.1.1 Safari*) maupun perangkat modern (PC, Tablet, Smartphone)**.
+
+Aplikasi ini telah dikhususkan dan disesuaikan untuk kurikulum **SDIT Darul Hikmah**, mencakup mata pelajaran umum dan keislaman dengan struktur **Semester 1 (Ganjil)** dan **Semester 2 (Genap)**, serta dilengkapi **Bank Soal resmi berbobot 20 butir soal per bab (18 Pilihan Ganda + 2 Esai)**.
+
+---
+
+## 📑 Daftar Isi
+1. [Fitur Unggulan Sistem](#-fitur-unggulan-sistem)
+2. [Kurikulum & Struktur Bank Soal](#-kurikulum--struktur-bank-soal)
+3. [Arsitektur Teknis & Kompatibilitas iPad 1](#-arsitektur-teknis--kompatibilitas-ipad-1)
+4. [Mekanik Gameplay & Penilaian](#-mekanik-gameplay--penilaian)
+5. [Dashboard Admin & Manajemen Bank Soal](#-dashboard-admin--manajemen-bank-soal)
+6. [Panduan Instalasi & Menjalankan Aplikasi](#-panduan-instalasi--menjalankan-aplikasi)
+7. [Deployment (Docker & Nginx)](#-deployment-docker--nginx)
+8. [Struktur Direktori Proyek](#-struktur-direktori-proyek)
+
+---
+
+## 🚀 Fitur Unggulan Sistem
+
+### 1. Kustomisasi Spesifik SDIT Darul Hikmah
+* Penyediaan mata pelajaran khas sekolah Islam terpadu, seperti **Fiqih**, **Bahasa Indonesia**, **Matematika**, **Pendidikan Pancasila**, **IPAS**, **Bahasa Inggris**, **PJOK**, dan **Seni Budaya**.
+* Konten soal sarat dengan nilai-nilai adab anak muslim, hafalan dasar ibadah, dan materi akademik yang selaras.
+
+### 2. Pembagian Batas Semester Ganjil & Genap yang Jelas
+* Setiap mata pelajaran memiliki bab yang terbagi rata:
+  * 🍂 **Semester 1 (Ganjil)**: Materi Bab 1 & Bab 2 (Periode Penilaian Tengah Semester & Akhir Semester Ganjil).
+  * 🌱 **Semester 2 (Genap)**: Materi Bab 3 & Bab 4 (Periode Penilaian Tengah Semester & Kenaikan Kelas).
+* Antarmuka dilengkapi tab filter: `[Semua Semester]`, `[Semester 1 (Ganjil)]`, dan `[Semester 2 (Genap)]`, lengkap dengan bilah pemisah visual putus-putus dan badge penanda tiap kartu.
+* Progres Bab Tuntas dan Skor Bintang dihitung dan disajikan terpisah per semester.
+
+### 3. Pilihan Kelas Dinamis (`1`–`6` dan `*` Semua Kelas)
+* Saat siswa mendaftar atau menyetel profil, tersedia pilihan dropdown kelas (`1` s.d. `6` atau `*` untuk Semua Kelas).
+* **Isolasi Tampilan**: Jika memilih Kelas 1, siswa hanya melihat mata pelajaran khusus Kelas 1 (mapel duplikat umum disaring otomatis).
+* **Mode Semua Kelas (`*`)**: Menampilkan seluruh katalog mata pelajaran lintas kelas.
+
+### 4. Sistem 5 Nyawa Global Real-Time
+* Setiap siswa memiliki batas maksimum **5 Nyawa**.
+* Nyawa berkurang jika siswa kehabisan waktu atau salah menjawab.
+* **Pemulihan Bertahap Waktu Server**:
+  * Pulih bertahap secara proporsional: **+1 Nyawa setiap 60 menit** (1 jam).
+  * Pemulihan penuh **5 Nyawa dalam 300 menit** (5 jam).
+  * Sisa menit pemulihan tidak hangus saat siswa melakukan klaim *Top-Up*.
+
+### 5. Evaluasi Esai Pintar 3-Lapis (Khusus Matematika & Sains)
+* **Mode Standar**: Pencocokan eksak, sinonim/alternatif (`|`), kata kunci (*keyword scoring*), dan *Levenshtein Distance* untuk mentoleransi saltik (*typo*) ringan.
+* **Mode Matematika Tanpa Notasi (`math_plain`)**:
+  * Menerima koma maupun titik desimal (`0,5` = `0.5`).
+  * Mengevaluasi pecahan biasa (`1/2` = `0.5`).
+  * Mentoleransi spasi dan penulisan satuan (`25 cm2` = `25cm²` = `25 cm persegi`).
+  * Menghilangkan separator ribuan (`1.000` = `1000`).
+
+---
+
+## 📚 Kurikulum & Struktur Bank Soal
+
+Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
+* **18 Soal Pilihan Ganda (PG)** — 100 poin per soal.
+* **2 Soal Esai (ESAI)** — 150 poin per soal (dilengkapi alternatif jawaban & pembahasan).
+
+### Rekapitulasi Bank Soal SDIT Darul Hikmah (Kelas 1, 2, dan 3)
+
+| No | Mata Pelajaran | Tingkat Kelas | Jumlah Bab | Total Soal | Distribusi per Bab |
+|:---:|:---|:---:|:---:|:---:|:---:|
+| 1 | **Matematika SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 2 | **Bahasa Indonesia SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 3 | **Pendidikan Pancasila SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 4 | **IPAS SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 5 | **Bahasa Inggris SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 6 | **PJOK SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 7 | **Seni Budaya SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 8 | **Fiqih SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| **TOTAL** | **8 Mata Pelajaran Utama** | **Kelas 1–3** | **96 Bab** | **1.920 Soal** | **18 PG + 2 Esai per Bab** |
+
+> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv) dan tersedia master cadangannya di folder root [BankSoal/](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/BankSoal/).
+
+---
+
+## 🛠️ Arsitektur Teknis & Kompatibilitas iPad 1
+
+Untuk menjamin kelancaran 100% pada **Apple iPad Generasi 1 (Safari iOS 5.1.1)**:
+* **Frontend Game (`/quiz/`)**:
+  * Ditulis murni dalam **JavaScript ES5** (tanpa `const`, `let`, `=>`, `Promise`, `fetch`, `async/await`, template literals).
+  * Komunikasi API via `XMLHttpRequest` (AJAX) callback klasik.
+  * **CSS Klasik Responsif**: Bebas dari `display: flex`, `display: grid`, CSS Variables (`var(--)`), `calc()`, dan satuan viewport `vw/vh`. Menggunakan layout fluid `float`, `margin`, dan persentase yang teruji aman.
+  * Dilindungi oleh suite pengujian otomatis [Phase5LegacyClientAuditTests.cs](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Tests/Phase5LegacyClientAuditTests.cs).
+* **Backend (`/quiz/api/`)**:
+  * Dibangun dengan **ASP.NET Core .NET 8 Minimal API**.
+  * Database **SQLite** dengan `PRAGMA journal_mode = WAL;` dan `PRAGMA foreign_keys = ON;`.
+  * Optimasi gambar otomatis: file gambar yang diunggah dikonversi menjadi format `.jpg` dengan lebar maksimum 600px agar hemat memori RAM iPad 1 (256 MB).
+
+---
+
+## 🎮 Mekanik Gameplay & Penilaian
+
+1. **Anti-Bocoran Jawaban**:
+   * Opsi pilihan ganda diacak menggunakan algoritma *Fisher-Yates Shuffle* di server pada setiap sesi baru.
+   * Kunci jawaban asli tidak pernah dikirim ke browser saat bermain.
+   * Jika siswa menjawab salah, sistem **tidak menampilkan jawaban yang benar** agar siswa terdorong membaca dan mencoba lagi.
+2. **Sistem Bintang & Hall of Fame**:
+   * **★★★ 3 Bintang**: Nilai $\ge 85\%$.
+   * **★★☆ 2 Bintang**: Nilai $70\% - 84\%$.
+   * **★☆☆ 1 Bintang**: Nilai $50\% - 69\%$.
+   * **☆☆☆ 0 Bintang**: Nilai $< 50\%$.
+   * **Hall of Fame**: Peringkat siswa diurutkan berdasarkan akumulasi perolehan **Bintang Terbanyak**, lalu **Total Skor Tertinggi**.
+
+---
+
+## 📊 Dashboard Admin & Manajemen Bank Soal
+
+Akses panel admin di: `http://localhost:3388/quiz/admin/`
+
+Fitur Dashboard Admin:
+1. **Manajemen Soal & Bab**: Menambah, mengedit, dan menonaktifkan bab maupun pertanyaan.
+2. **Import Massal Excel / CSV / ZIP**:
+   * Mendukung format file `.xlsx` dan `.csv` (delimiter koma `,` atau titik koma `;` khas Excel Indonesia).
+   * **Preview 2-Tahap**: Pratinjau validasi data baris demi baris sebelum melakukan komitmen penyimpanan ke database.
+   * Kebijakan error: *All-or-Nothing* (batalkan semua jika ada error) atau *Skip Invalid* (lewati yang salah).
+   * Mode duplikasi: *Skip Duplicate*, *Upsert*, atau *Insert All*.
+3. **Export Data**: Ekspor bank soal dan rekap nilai siswa ke file spreadsheet.
+4. **Manajemen Siswa**: Pemantauan data siswa, kelas, wali kelas, reset nyawa, dan rekap bintang.
+
+---
+
+## 💻 Panduan Instalasi & Menjalankan Aplikasi
+
+### Prasyarat:
+* [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+* Web Browser (Google Chrome, Mozilla Firefox, Edge, atau Safari iOS 5.1.1)
+
+### Langkah Menjalankan:
+1. **Clone Repositori**:
+   ```bash
+   git clone https://github.com/zhavick/QuizPelajaran.git
+   cd QuizPelajaran
+   ```
+2. **Jalankan Unit Test**:
+   ```bash
+   dotnet test ./src/QuizApp.sln
+   ```
+   *(Seluruh 53 pengujian harus berstatus `Passed`)*
+3. **Jalankan Aplikasi Web**:
+   ```bash
+   cd src/QuizApp.Api
+   dotnet run
+   ```
+4. **Buka Aplikasi di Browser**:
+   * **Game Client Siswa**: [http://localhost:3388/quiz/](http://localhost:3388/quiz/)
+   * **Dashboard Admin**: [http://localhost:3388/quiz/admin/](http://localhost:3388/quiz/admin/)
+     *(Default Login Admin: Username: `admin`, Password: `AdminPassword123!`)*
+
+---
+
+## 🐳 Deployment (Docker & Nginx)
+
+### Menjalankan dengan Docker Compose:
+```bash
+docker compose up -d --build
+```
+Aplikasi akan aktif di port `3388`.
+
+### Catatan Penting untuk iPad 1 (iOS 5.1.1):
+* Safari pada iOS 5.1.1 tidak mendukung protokol cipher suite modern **TLS 1.3 / TLS 1.2**.
+* Oleh karena itu, koneksi jaringan lokal sekolah disarankan menggunakan **HTTP Port 80 atau Port 3388 langsung tanpa paksaan HTTPS/SSL redirection**, atau menggunakan konfigurasi *Reverse Proxy Nginx* yang disediakan pada [Deployment/nginx.conf](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/Deployment/nginx.conf).
+
+---
+
+## 📁 Struktur Direktori Proyek
+
+```text
+QuizApp/
+├── BankSoal/                                                  # Master data dan template bank soal
+│   ├── bank_soal_sdit_darul_hikmah_1920_soal_20_per_bab.csv   # Bank soal master 1.920 butir (20/bab)
+│   ├── bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv        # Bank soal sampel Kelas 1 (160 butir)
+│   ├── template_kosong_bank_soal.csv                          # Template kosong untuk guru
+│   └── README.md                                              # Panduan pengisian bank soal
+├── Deployment/                                                # Konfigurasi deployment & panduan Docker
+│   ├── DEPLOT_DOCKER.md
+│   └── nginx.conf
+├── Planning/                                                  # Dokumen perencanaan & master plan
+│   ├── Dev_Step.md
+│   └── master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md
+├── src/
+│   ├── QuizApp.Api/                                           # Proyek Web API (.NET 8)
+│   │   ├── Data/                                              # Skema SQLite, Seeder, & seed_sd_kelas_1_3.csv
+│   │   ├── Endpoints/                                         # Minimal API endpoints (Auth, Play, Admin, dll)
+│   │   ├── Services/                                          # Business logic (LifeService, QuizEvaluator, dll)
+│   │   └── wwwroot/                                           # Aset statis client
+│   │       ├── quiz/                                          # Client game legacy-safe (ES5 & CSS murni)
+│   │       └── quiz/admin/                                    # Dashboard admin modern
+│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (53 tes)
+│   └── QuizApp.sln
+├── docker-compose.yml
+├── Dockerfile
+├── .gitignore
+└── README.md                                                  # Dokumentasi utama proyek
+```
+
+---
+
+*Dikembangkan dengan dedikasi untuk kemajuan pendidikan anak-anak Indonesia, khususnya generasi penerus SDIT Darul Hikmah.* 🎓🇮🇩
