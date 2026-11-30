@@ -1,0 +1,222 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text.Json;
+
+namespace QuizApp.Tests;
+
+/// <summary>
+/// Pengujian End-to-End HTTP nyata terhadap server QuizApp.Api yang sedang berjalan:
+/// Memverifikasi onboarding + auto-revert SMP->SD, isolasi mapel Kimia SMA dari SD,
+/// pengacakan PG tanpa bocoran kunci, esai Matematika tanpa notasi, bintang, Hall of Fame,
+/// serta panel admin & template import/export.
+/// </summary>
+public class Phase7EndToEndHttpTests : IAsyncLifetime
+{
+    private readonly string _tempDir;
+    private readonly int _port;
+    private Process? _server;
+    private readonly HttpClient _http;
+
+    public Phase7EndToEndHttpTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"quizapp_e2e_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+        _port = GetFreePort();
+        _http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{_port}") };
+    }
+
+    public async Task InitializeAsync()
+    {
+        var apiDll = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..",
+            "QuizApp.Api", "bin", "Debug", "net8.0", "QuizApp.Api.dll"));
+        var contentRoot = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "QuizApp.Api"));
+
+        var psi = new ProcessStartInfo("dotnet", $"\"{apiDll}\"")
+        {
+            WorkingDirectory = contentRoot,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        psi.Environment["ASPNETCORE_URLS"] = $"http://127.0.0.1:{_port}";
+        psi.Environment["QuizApp__DatabasePath"] = Path.Combine(_tempDir, "e2e.db");
+        psi.Environment["QuizApp__TokenKeyPath"] = Path.Combine(_tempDir, "token.key");
+
+        _server = Process.Start(psi) ?? throw new InvalidOperationException("Gagal menjalankan server QuizApp.Api");
+
+        // Tunggu server siap menerima request (maks 10 detik)
+        for (var i = 0; i < 50; i++)
+        {
+            try
+            {
+                var res = await _http.GetAsync("/quiz/api/health");
+                if (res.IsSuccessStatusCode) return;
+            }
+            catch { /* tunggu server boot */ }
+            await Task.Delay(200);
+        }
+        throw new TimeoutException("Server QuizApp.Api tidak merespons dalam 10 detik.");
+    }
+
+    public Task DisposeAsync()
+    {
+        _http.Dispose();
+        if (_server != null && !_server.HasExited)
+        {
+            try { _server.Kill(entireProcessTree: true); } catch { }
+            _server.Dispose();
+        }
+        if (Directory.Exists(_tempDir))
+        {
+            try { Directory.Delete(_tempDir, recursive: true); } catch { }
+        }
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task FullUserAndAdminFlow_EndToEnd_PassesAllRequirements()
+    {
+        // 1. Halaman Game Client (/quiz/) & Admin (/quiz/admin/) dapat diakses HTTP 200
+        var quizHtml = await _http.GetStringAsync("/quiz/");
+        Assert.Contains("Petualangan Kuis Pintar", quizHtml);
+
+        var adminHtml = await _http.GetStringAsync("/quiz/admin/");
+        Assert.Contains("QuizApp Admin", adminHtml);
+
+        // 2. Registrasi wajib dengan dropdown awal "SMP", email, no telp, password
+        var regRes = await _http.PostAsJsonAsync("/quiz/api/auth/register", new
+        {
+            fullName = "Budi E2E",
+            phone = "081299988877",
+            email = "budi.e2e@sd.sch.id",
+            password = "password123",
+            educationLevel = "SMP"
+        });
+        Assert.Equal(HttpStatusCode.OK, regRes.StatusCode);
+        var regJson = await regRes.Content.ReadFromJsonAsync<JsonElement>();
+        var token = regJson.GetProperty("token").GetString()!;
+        Assert.False(regJson.GetProperty("user").GetProperty("profileCompleted").GetBoolean());
+
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // 3. Sebelum lengkapi profil sekolah, akses mapel ditolak 403 PROFILE_INCOMPLETE
+        var blockedSub = await _http.GetAsync("/quiz/api/subjects");
+        Assert.Equal(HttpStatusCode.Forbidden, blockedSub.StatusCode);
+
+        // 4. Lengkapi profil sekolah dengan Kelas 1 -> harus AUTO-REVERT dari SMP kembali ke SD!
+        var profRes = await _http.PutAsJsonAsync("/quiz/api/profile/school", new
+        {
+            schoolName = "SDN 01 Nusantara",
+            gradeLevel = 1,
+            homeroomTeacher = "Ibu Sari, S.Pd."
+        });
+        Assert.Equal(HttpStatusCode.OK, profRes.StatusCode);
+        var profJson = await profRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(profJson.GetProperty("levelAdjusted").GetBoolean());
+        Assert.Equal("SD", profJson.GetProperty("user").GetProperty("educationLevel").GetString());
+        Assert.Equal(5, profJson.GetProperty("user").GetProperty("lives").GetProperty("currentLives").GetInt32());
+
+        // 5. Isolasi ketat mapel: akun SD hanya melihat mapel SD, Kimia SMA TIDAK muncul
+        var subRes = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/subjects");
+        Assert.Equal("SD", subRes.GetProperty("level").GetString());
+        var subjectNames = subRes.GetProperty("subjects").EnumerateArray()
+            .Select(s => s.GetProperty("name").GetString()!).ToList();
+        // Kelas 1 melihat Matematika SD Kelas 1 (duplikat generik Matematika SD disembunyikan agar tidak dobel)
+        Assert.Contains("Matematika SD Kelas 1", subjectNames);
+        Assert.DoesNotContain("Kimia SMA", subjectNames);
+        // Siswa Kelas 1 tidak melihat mapel spesifik Kelas 2 & Kelas 3
+        Assert.DoesNotContain(subjectNames, s => s.Contains("Kelas 2") || s.Contains("Kelas 3"));
+
+        // Namun jika meminta grade=* (Semua Kelas), mapel kelas lainnya tampil termasuk Matematika SD
+        var allSubRes = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=*");
+        var allSubjectNames = allSubRes.GetProperty("subjects").EnumerateArray()
+            .Select(s => s.GetProperty("name").GetString()!).ToList();
+        Assert.Contains(allSubjectNames, s => s.Contains("Kelas 2"));
+        Assert.Contains("Matematika SD", allSubjectNames);
+
+        var mathSdId = allSubRes.GetProperty("subjects").EnumerateArray()
+            .First(s => s.GetProperty("name").GetString() == "Matematika SD")
+            .GetProperty("id").GetInt64();
+
+        // 6. Login Admin untuk ambil ID mapel Kimia SMA lalu pastikan akun SD DITOLAK (403) saat mencoba akses Kimia SMA
+        using var adminHttp = new HttpClient { BaseAddress = _http.BaseAddress };
+        var adminLogin = await adminHttp.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
+        Assert.Equal(HttpStatusCode.OK, adminLogin.StatusCode);
+        var adminToken = (await adminLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+        adminHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+
+        var allAdminSubs = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/subjects");
+        var kimiaId = allAdminSubs.EnumerateArray()
+            .First(s => s.GetProperty("name").GetString() == "Kimia SMA")
+            .GetProperty("id").GetInt64();
+
+        var forbiddenKimia = await _http.GetAsync($"/quiz/api/chapters?subjectId={kimiaId}");
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenKimia.StatusCode);
+
+        // 7. Ambil Bab Semester 2 Matematika SD -> Bab 3 (early_mid: Pecahan Sederhana)
+        var chRes = await _http.GetFromJsonAsync<JsonElement>($"/quiz/api/chapters?subjectId={mathSdId}&semester=2");
+        var bab3 = chRes.GetProperty("chapters").EnumerateArray()
+            .First(c => c.GetProperty("semesterPeriod").GetString() == "early_mid");
+        var bab3Id = bab3.GetProperty("id").GetInt64();
+
+        // 8. Mulai Kuis -> pastikan TIDAK ADA answerKey/correctIndex dikirim ke klien
+        var playRes = await _http.GetAsync($"/quiz/api/play?subjectId={mathSdId}&chapterId={bab3Id}");
+        Assert.Equal(HttpStatusCode.OK, playRes.StatusCode);
+        var playRaw = await playRes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("answerKey", playRaw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("correctIndex", playRaw, StringComparison.OrdinalIgnoreCase);
+
+        var playJson = JsonSerializer.Deserialize<JsonElement>(playRaw);
+        var sessionId = playJson.GetProperty("sessionId").GetString()!;
+        var questions = playJson.GetProperty("questions").EnumerateArray().ToList();
+        Assert.NotEmpty(questions);
+
+        // 9. Jawab soal Esai Matematika tanpa notasi ("0,5") -> harus diterima benar!
+        var essayQ = questions.First(q => q.GetProperty("type").GetString() == "essay");
+        var essayAnsRes = await _http.PostAsJsonAsync("/quiz/api/play/answer", new
+        {
+            sessionId,
+            questionId = essayQ.GetProperty("id").GetInt64(),
+            essayAnswer = "0,5"
+        });
+        Assert.Equal(HttpStatusCode.OK, essayAnsRes.StatusCode);
+        var essayAnsJson = await essayAnsRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(essayAnsJson.GetProperty("isCorrect").GetBoolean());
+        Assert.True(essayAnsJson.GetProperty("pointsEarned").GetInt32() > 0);
+
+        // 10. Selesaikan Kuis -> peroleh Bintang & Skor, lalu cek Hall of Fame
+        var finRes = await _http.PostAsJsonAsync("/quiz/api/play/finish", new { sessionId });
+        Assert.Equal(HttpStatusCode.OK, finRes.StatusCode);
+        var finJson = await finRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(finJson.GetProperty("starsEarned").GetInt32() >= 1);
+        Assert.True(finJson.GetProperty("totalScore").GetInt32() > 0);
+
+        var hofJson = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/hall-of-fame?scope=level");
+        Assert.Equal(1, hofJson.GetProperty("myRank").GetInt32());
+        Assert.Contains(
+            hofJson.GetProperty("entries").EnumerateArray(),
+            e => e.GetProperty("fullName").GetString() == "Budi E2E");
+
+        // 11. Admin unduh template .xlsx & export siswa .csv
+        var tplRes = await adminHttp.GetAsync("/quiz/api/admin/import/template?format=xlsx");
+        Assert.Equal(HttpStatusCode.OK, tplRes.StatusCode);
+        var expRes = await adminHttp.GetAsync("/quiz/api/admin/export?type=students&format=csv");
+        Assert.Equal(HttpStatusCode.OK, expRes.StatusCode);
+        var expCsv = await expRes.Content.ReadAsStringAsync();
+        Assert.Contains("Budi E2E", expCsv);
+    }
+
+    private static int GetFreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+}

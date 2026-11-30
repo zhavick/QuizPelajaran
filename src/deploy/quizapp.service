@@ -1,0 +1,17 @@
+[Unit]
+Description=Game Quiz Edukasi (SD - SMA) .NET Minimal API + SQLite
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/quizapp
+ExecStart=/usr/bin/dotnet /opt/quizapp/QuizApp.Api.dll --urls http://127.0.0.1:1736
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+SyslogIdentifier=quizapp
+User=www-data
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
+
+[Install]
+WantedBy=multi-user.target

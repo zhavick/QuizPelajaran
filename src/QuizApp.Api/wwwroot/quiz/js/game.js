@@ -1,0 +1,307 @@
+/* Pure ES5 Quiz Arena — Pengacakan Opsi, Kedip Hijau Tanpa Bocoran & Esai Matematika */
+var QuizGame = (function () {
+  var _sessionId = '';
+  var _subject = null;
+  var _chapter = null;
+  var _questions = [];
+  var _index = 0;
+  var _locked = false;
+  var _blinkTimer = null;
+
+  function start(subjectId, chapterId) {
+    QuizApp.hideAlert();
+    QuizApi.request('GET', '/quiz/api/play?subjectId=' + subjectId + '&chapterId=' + chapterId, null, function (err, data) {
+      if (err) {
+        if (err.data && err.data.lives) QuizMenu.renderLives(err.data.lives);
+        QuizApp.showAlert(err.message, 'error');
+        return;
+      }
+
+      _sessionId = data.sessionId;
+      _subject = data.subject;
+      _chapter = data.chapter;
+      _questions = data.questions || [];
+      _index = 0;
+      _locked = false;
+
+      if (_questions.length === 0) {
+        QuizApp.showAlert('Belum ada soal di bab ini.', 'info');
+        return;
+      }
+
+      QuizMenu.renderLives(data.lives);
+      QuizApp.showView('view-play');
+      QuizApi.byId('hud-score').innerHTML = 'Skor: 0';
+      QuizApi.byId('hud-streak').className = 'hud-pill hud-green hidden';
+      renderQuestion();
+    });
+  }
+
+  function renderQuestion() {
+    stopBlink();
+    _locked = false;
+
+    var q = _questions[_index];
+    var stageName = q.stage === 1 ? 'Babak 1: Pemanasan' : (q.stage === 2 ? 'Babak 2: Ketelitian' : 'Babak 3: Esai');
+
+    QuizApi.byId('hud-subject').innerHTML = QuizApi.escapeHtml(_subject.name + ' - ' + _chapter.title);
+    QuizApi.byId('hud-stage').innerHTML = stageName;
+    QuizApi.byId('hud-progress').innerHTML = 'Soal ' + (_index + 1) + ' / ' + _questions.length;
+
+    // Reset umpan balik & tombol next
+    QuizApi.byId('answer-feedback').className = 'feedback-bar hidden';
+    QuizApi.byId('btn-next-question').className = 'btn btn-green hidden';
+
+    // Mode Teks vs Mode Tebak Gambar
+    var imgWrap = QuizApi.byId('question-image-wrap');
+    var txtWrap = QuizApi.byId('question-text-wrap');
+    if (q.imageUrl) {
+      QuizApi.byId('question-image').src = q.imageUrl;
+      imgWrap.className = 'question-image-wrap';
+      txtWrap.className = 'question-text-wrap with-image';
+    } else {
+      imgWrap.className = 'question-image-wrap hidden';
+      txtWrap.className = 'question-text-wrap';
+    }
+    QuizApi.byId('question-text').innerHTML = QuizApi.escapeHtml(q.questionText);
+
+    // Tampilkan opsi PG/BS atau panel input Esai (di atas agar aman dari virtual keyboard iPad)
+    var essayPanel = QuizApi.byId('essay-panel');
+    var optionsGrid = QuizApi.byId('options-grid');
+
+    if (q.type === 'essay') {
+      essayPanel.className = 'essay-panel';
+      optionsGrid.className = 'options-grid clearfix hidden';
+      optionsGrid.innerHTML = '';
+
+      var mathHint = QuizApi.byId('math-hint');
+      if (_subject && _subject.essayMode === 'math_plain') {
+        mathHint.className = 'math-hint';
+      } else {
+        mathHint.className = 'math-hint hidden';
+      }
+
+      var input = QuizApi.byId('essay-input');
+      input.value = '';
+      input.disabled = false;
+      QuizApi.byId('btn-submit-essay').disabled = false;
+    } else {
+      essayPanel.className = 'essay-panel hidden';
+      optionsGrid.className = 'options-grid clearfix';
+      renderOptions(q.options || []);
+    }
+  }
+
+  function renderOptions(options) {
+    var letters = ['A', 'B', 'C', 'D'];
+    var html = '';
+    for (var i = 0; i < options.length; i++) {
+      var leftClass = (i % 2 === 0) ? ' opt-left' : '';
+      var colorClass = ' opt-color-' + (i % 4);
+      html += '<button type="button" id="opt-btn-' + i + '" class="option-btn' + leftClass + colorClass + '" onclick="QuizGame.pickOption(' + i + ')">';
+      html += '<span class="opt-letter">' + (letters[i] || String(i + 1)) + '</span>';
+      html += QuizApi.escapeHtml(options[i]);
+      html += '</button>';
+    }
+    QuizApi.byId('options-grid').innerHTML = html;
+  }
+
+  function pickOption(selectedIndex) {
+    if (_locked) return;
+    _locked = true;
+    disableOptionButtons();
+
+    var q = _questions[_index];
+    var payload = {
+      sessionId: _sessionId,
+      questionId: q.id,
+      selectedIndex: selectedIndex
+    };
+
+    QuizApi.request('POST', '/quiz/api/play/answer', payload, function (err, data) {
+      if (err) {
+        QuizApp.showAlert(err.message, 'error');
+        return;
+      }
+
+      handleAnswerResponse(data, selectedIndex);
+    });
+  }
+
+  function submitEssay() {
+    if (_locked) return;
+    var input = QuizApi.byId('essay-input');
+    var answer = input.value;
+    if (!answer || answer.replace(/\s+/g, '') === '') {
+      QuizApp.showAlert('Tulis jawabanmu dulu ya sebelum mengirim.', 'info');
+      return;
+    }
+
+    _locked = true;
+    input.disabled = true;
+    QuizApi.byId('btn-submit-essay').disabled = true;
+    QuizApp.hideAlert();
+
+    var q = _questions[_index];
+    var payload = {
+      sessionId: _sessionId,
+      questionId: q.id,
+      essayAnswer: answer
+    };
+
+    QuizApi.request('POST', '/quiz/api/play/answer', payload, function (err, data) {
+      if (err) {
+        _locked = false;
+        input.disabled = false;
+        QuizApi.byId('btn-submit-essay').disabled = false;
+        QuizApp.showAlert(err.message, 'error');
+        return;
+      }
+      handleAnswerResponse(data, -1);
+    });
+  }
+
+  function handleAnswerResponse(data, selectedIndex) {
+    QuizApi.byId('hud-score').innerHTML = 'Skor: ' + data.totalScore;
+    if (data.streak >= 2) {
+      var streakEl = QuizApi.byId('hud-streak');
+      streakEl.innerHTML = 'Streak x' + (data.streak >= 5 ? 3 : (data.streak >= 3 ? 2 : 1)) + ' (' + data.streak + ')';
+      streakEl.className = 'hud-pill hud-green';
+    } else {
+      QuizApi.byId('hud-streak').className = 'hud-pill hud-green hidden';
+    }
+
+    if (data.lives) {
+      QuizMenu.renderLives(data.lives);
+    }
+
+    var fb = QuizApi.byId('answer-feedback');
+    if (data.isCorrect) {
+      fb.className = 'feedback-bar fb-correct';
+      fb.innerHTML = '&#10004; ' + QuizApi.escapeHtml(data.feedback) + ' (+' + data.pointsEarned + ' poin)';
+
+      // Jika Pilihan Ganda benar -> berkedip berwarna hijau!
+      if (selectedIndex >= 0) {
+        blinkGreen(selectedIndex);
+      }
+    } else {
+      // Jika salah -> tandai tombol yang dipilih saja, TIDAK menampilkan jawaban yang benar!
+      fb.className = 'feedback-bar fb-wrong';
+      fb.innerHTML = '&#10006; ' + QuizApi.escapeHtml(data.feedback);
+
+      if (selectedIndex >= 0) {
+        var wrongBtn = QuizApi.byId('opt-btn-' + selectedIndex);
+        if (wrongBtn) {
+          wrongBtn.className = wrongBtn.className + ' option-wrong';
+        }
+      }
+    }
+
+    var nextBtn = QuizApi.byId('btn-next-question');
+    if (data.outOfLives) {
+      nextBtn.innerHTML = 'Nyawa Habis — Lihat Hasil &raquo;';
+      nextBtn.className = 'btn btn-orange';
+    } else if (_index >= _questions.length - 1) {
+      nextBtn.innerHTML = 'Selesaikan &amp; Lihat Bintang &#9733; &raquo;';
+      nextBtn.className = 'btn btn-gold';
+    } else {
+      nextBtn.innerHTML = 'Soal Berikutnya &raquo;';
+      nextBtn.className = 'btn btn-green';
+    }
+  }
+
+  function blinkGreen(optionIndex) {
+    var btn = QuizApi.byId('opt-btn-' + optionIndex);
+    if (!btn) return;
+    var baseClass = btn.className;
+    var step = 0;
+    btn.className = baseClass + ' option-blink-green';
+
+    _blinkTimer = setInterval(function () {
+      step++;
+      if (step >= 6) {
+        stopBlink();
+        btn.className = baseClass + ' option-blink-green';
+        return;
+      }
+      if (step % 2 === 1) {
+        btn.className = baseClass + ' option-blink-flash';
+      } else {
+        btn.className = baseClass + ' option-blink-green';
+      }
+    }, 120);
+  }
+
+  function stopBlink() {
+    if (_blinkTimer) {
+      clearInterval(_blinkTimer);
+      _blinkTimer = null;
+    }
+  }
+
+  function disableOptionButtons() {
+    var q = _questions[_index];
+    var count = (q && q.options) ? q.options.length : 0;
+    for (var i = 0; i < count; i++) {
+      var b = QuizApi.byId('opt-btn-' + i);
+      if (b) b.disabled = true;
+    }
+  }
+
+  function nextQuestion() {
+    stopBlink();
+    var nextBtn = QuizApi.byId('btn-next-question');
+    var forceFinish = nextBtn.innerHTML.indexOf('Nyawa Habis') !== -1;
+
+    if (forceFinish || _index >= _questions.length - 1) {
+      finishSession();
+      return;
+    }
+    _index++;
+    renderQuestion();
+  }
+
+  function finishSession() {
+    QuizApi.request('POST', '/quiz/api/play/finish', { sessionId: _sessionId }, function (err, data) {
+      if (err) {
+        QuizApp.showAlert(err.message, 'error');
+        QuizApp.showMenu();
+        return;
+      }
+
+      if (data.lives) QuizMenu.renderLives(data.lives);
+
+      QuizApi.byId('result-title').innerHTML = QuizApi.escapeHtml(data.subjectName + ' — ' + data.chapterTitle);
+      QuizApi.byId('result-stars').innerHTML = QuizApi.renderStarsHtml(data.starsEarned, data.maxStars);
+      QuizApi.byId('res-score').innerHTML = String(data.totalScore);
+      QuizApi.byId('res-accuracy').innerHTML = data.accuracyPercent + '%';
+      QuizApi.byId('res-correct').innerHTML = data.correctTotal + ' / ' + data.totalQuestions;
+
+      var sub = data.starsEarned === 3
+        ? 'Luar biasa! Kamu meraih 3 Bintang Penuh!'
+        : (data.starsEarned === 2
+          ? 'Hebat! Kamu meraih 2 Bintang, sedikit lagi sempurna!'
+          : (data.starsEarned === 1
+            ? 'Bagus! Pelajaran selesai dengan 1 Bintang. Yuk tingkatkan lagi!'
+            : 'Tetap semangat! Coba ulangi lagi untuk meraih Bintang pertamamu!'));
+      QuizApi.byId('result-subtitle').innerHTML = sub + (data.isNewBest ? ' &#127775; (Rekor Baru!)' : '');
+
+      QuizApp.showView('view-result');
+    });
+  }
+
+  function confirmExit() {
+    stopBlink();
+    if (window.confirm('Yakin ingin keluar dari kuis ini? Progres sesi berjalan tidak akan disimpan.')) {
+      QuizApp.showMenu();
+    }
+  }
+
+  return {
+    start: start,
+    pickOption: pickOption,
+    submitEssay: submitEssay,
+    nextQuestion: nextQuestion,
+    confirmExit: confirmExit
+  };
+})();

@@ -1,0 +1,926 @@
+/* ==========================================================================
+   Game Quiz Edukasi (SD - SMA) — Legacy-Safe Responsive CSS
+   100% kompatibel Safari iOS 5.1.1 (iPad 1) & Browser Modern
+   TANPA display:flex, TANPA display:grid, TANPA CSS variables, TANPA vw/vh/calc()
+   ========================================================================== */
+
+* {
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: "Trebuchet MS", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: #1E293B;
+  -webkit-text-size-adjust: 100%;
+}
+
+.clearfix:after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 12px 14px 28px 14px;
+}
+
+/* ==================== TEMA ADAPTIF JENJANG (PENUH WARNA) ==================== */
+
+/* Tema SD (Ceria, warna cerah primer/pastel, huruf besar ramah anak SD) */
+body.theme-sd {
+  background-color: #BAE6FD;
+  font-size: 18px;
+}
+body.theme-sd .top-bar {
+  background-color: #0284C7;
+  border-bottom: 4px solid #0369A1;
+}
+body.theme-sd .welcome-hero {
+  background-color: #FEF08A;
+  border: 4px solid #F59E0B;
+}
+body.theme-sd .greeting-banner {
+  background-color: #FEF08A;
+  border: 3px solid #F59E0B;
+}
+body.theme-sd .section-box,
+body.theme-sd .card {
+  background-color: #FFFBEB;
+  border: 3px solid #38BDF8;
+}
+body.theme-sd .question-card {
+  background-color: #FFFFFF;
+  border: 4px solid #F59E0B;
+}
+
+/* Tema SMP (Enerjik, toska + biru elektrik + ungu) */
+body.theme-smp {
+  background-color: #CCFBF1;
+  font-size: 17px;
+}
+body.theme-smp .top-bar {
+  background-color: #0F766E;
+  border-bottom: 4px solid #115E59;
+}
+body.theme-smp .welcome-hero {
+  background-color: #E0E7FF;
+  border: 4px solid #4F46E5;
+}
+body.theme-smp .greeting-banner {
+  background-color: #DDD6FE;
+  border: 3px solid #7C3AED;
+}
+body.theme-smp .section-box,
+body.theme-smp .card {
+  background-color: #F0FDFA;
+  border: 3px solid #14B8A6;
+}
+body.theme-smp .question-card {
+  background-color: #FFFFFF;
+  border: 4px solid #6366F1;
+}
+
+/* Tema SMA (Vibrant modern, indigo + cyan + emerald + gold) */
+body.theme-sma {
+  background-color: #E0E7FF;
+  font-size: 16px;
+}
+body.theme-sma .top-bar {
+  background-color: #312E81;
+  border-bottom: 4px solid #1E1B4B;
+}
+body.theme-sma .welcome-hero {
+  background-color: #CFFAFE;
+  border: 4px solid #0891B2;
+}
+body.theme-sma .greeting-banner {
+  background-color: #C7D2FE;
+  border: 3px solid #4338CA;
+}
+body.theme-sma .section-box,
+body.theme-sma .card {
+  background-color: #F8FAFC;
+  border: 3px solid #4F46E5;
+}
+body.theme-sma .question-card {
+  background-color: #FFFFFF;
+  border: 4px solid #0284C7;
+}
+
+/* ==================== TOP BAR & LIFE BAR ==================== */
+.top-bar {
+  color: #FFFFFF;
+  padding: 10px 14px;
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+
+.top-bar-left {
+  float: left;
+  padding-top: 4px;
+}
+
+.top-bar-right {
+  float: right;
+}
+
+.brand-badge {
+  display: inline-block;
+  background-color: #FACC15;
+  color: #1E293B;
+  font-weight: bold;
+  padding: 4px 12px;
+  border-radius: 20px;
+  margin-right: 8px;
+}
+
+.top-user-info {
+  font-weight: bold;
+  color: #FEF08A;
+}
+
+.life-bar {
+  background-color: #FFE4E6;
+  border: 3px solid #FB7185;
+  border-radius: 12px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  color: #881337;
+}
+
+.life-bar-left {
+  float: left;
+  padding-top: 3px;
+}
+
+.life-bar-right {
+  float: right;
+}
+
+.life-label {
+  font-weight: bold;
+  margin-right: 6px;
+}
+
+.life-hearts {
+  font-size: 20px;
+  letter-spacing: 2px;
+  color: #E11D48;
+  margin-right: 8px;
+}
+
+.life-text {
+  font-weight: bold;
+  color: #9F1239;
+}
+
+.life-timer {
+  display: inline-block;
+  background-color: #FFF1F2;
+  border: 2px solid #FDA4AF;
+  border-radius: 10px;
+  padding: 3px 10px;
+  font-size: 14px;
+  font-weight: bold;
+  margin-right: 8px;
+}
+
+/* ==================== BUTTONS BERWARNA ==================== */
+.btn {
+  display: inline-block;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: bold;
+  color: #FFFFFF;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  margin: 2px;
+  -webkit-appearance: none;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+.btn-lg {
+  padding: 14px 20px;
+  font-size: 19px;
+  border-radius: 14px;
+}
+
+.btn-block {
+  display: block;
+  width: 100%;
+}
+
+.btn-orange { background-color: #F97316; border-bottom: 4px solid #C2410C; }
+.btn-green  { background-color: #16A34A; border-bottom: 4px solid #15803D; }
+.btn-sky    { background-color: #0284C7; border-bottom: 4px solid #0369A1; }
+.btn-purple { background-color: #7C3AED; border-bottom: 4px solid #5B21B6; }
+.btn-gold   { background-color: #EAB308; border-bottom: 4px solid #A16207; color: #1E293B; }
+.btn-coral  { background-color: #E11D48; border-bottom: 4px solid #9F1239; }
+.btn:disabled { opacity: 0.6; cursor: default; }
+
+/* ==================== ALERTS & BANNERS ==================== */
+.alert-box {
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  font-weight: bold;
+}
+.alert-error { background-color: #FEE2E2; border: 3px solid #EF4444; color: #991B1B; }
+.alert-success { background-color: #DCFCE7; border: 3px solid #22C55E; color: #166534; }
+.alert-info { background-color: #FEF3C7; border: 3px solid #F59E0B; color: #92400E; }
+
+.info-banner {
+  background-color: #FEF08A;
+  border: 3px solid #EAB308;
+  color: #713F12;
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  font-weight: bold;
+}
+
+/* ==================== WELCOME & FORMS ==================== */
+.welcome-grid {
+  width: 100%;
+}
+
+.welcome-hero {
+  float: left;
+  width: 44%;
+  border-radius: 18px;
+  padding: 20px;
+  text-align: center;
+  margin-right: 2%;
+}
+
+.welcome-form-card {
+  float: left;
+  width: 54%;
+  background-color: #FFFFFF;
+  border: 4px solid #38BDF8;
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.mascot-circle {
+  width: 86px;
+  height: 86px;
+  line-height: 86px;
+  margin: 0 auto 10px auto;
+  border-radius: 43px;
+  background-color: #38BDF8;
+  border: 4px solid #FFFFFF;
+  font-size: 46px;
+}
+
+.hero-title {
+  margin: 4px 0 8px 0;
+  font-size: 26px;
+  color: #0369A1;
+}
+
+.hero-subtitle {
+  margin: 0 0 14px 0;
+  color: #334155;
+}
+
+.hero-badges {
+  margin-top: 10px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: bold;
+  margin: 3px;
+}
+.pill-yellow { background-color: #FDE047; color: #713F12; }
+.pill-green  { background-color: #86EFAC; color: #14532D; }
+.pill-purple { background-color: #DDD6FE; color: #4C1D95; }
+
+.tab-bar {
+  margin-bottom: 14px;
+  background-color: #E0F2FE;
+  padding: 5px;
+  border-radius: 12px;
+}
+
+.tab-btn {
+  float: left;
+  width: 50%;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background-color: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: bold;
+  color: #0369A1;
+  cursor: pointer;
+}
+
+.tab-btn.tab-active {
+  background-color: #0284C7;
+  color: #FFFFFF;
+}
+
+.form-group {
+  margin-bottom: 11px;
+}
+
+.form-group label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 4px;
+  color: #1E293B;
+}
+
+.form-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 16px;
+  border: 3px solid #93C5FD;
+  border-radius: 10px;
+  background-color: #F8FAFC;
+  color: #0F172A;
+}
+
+.form-input:focus {
+  border-color: #F97316;
+  background-color: #FFFFFF;
+  outline: none;
+}
+
+/* ==================== CARDS & MENU MAPEL/BAB ==================== */
+.card, .section-box {
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.card-center {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.card-header-banner {
+  background-color: #DBEAFE;
+  border: 2px solid #60A5FA;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.card-header-banner h2 { margin: 0 0 4px 0; color: #1D4ED8; }
+.card-header-banner p  { margin: 0; color: #334155; }
+
+.greeting-banner {
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.greeting-left { float: left; width: 72%; }
+.greeting-left h2 { margin: 0 0 4px 0; color: #0F172A; }
+.greeting-left p  { margin: 0; color: #334155; }
+.greeting-right { float: right; padding-top: 6px; }
+
+.section-title {
+  margin: 0 0 12px 0;
+  color: #0F172A;
+}
+
+.badge-level {
+  display: inline-block;
+  background-color: #F97316;
+  color: #FFFFFF;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.subject-grid {
+  width: 100%;
+}
+
+.subject-card {
+  float: left;
+  width: 31.3%;
+  margin: 0 1% 12px 1%;
+  border-radius: 14px;
+  padding: 14px;
+  color: #FFFFFF;
+  cursor: pointer;
+  border-bottom: 5px solid rgba(0, 0, 0, 0.2);
+}
+
+.sub-color-0 { background-color: #0284C7; }
+.sub-color-1 { background-color: #16A34A; }
+.sub-color-2 { background-color: #7C3AED; }
+.sub-color-3 { background-color: #EA580C; }
+.sub-color-4 { background-color: #DB2777; }
+.sub-color-5 { background-color: #0D9488; }
+
+.subject-card.selected-subject {
+  border: 4px solid #FACC15;
+}
+
+.subject-name {
+  font-size: 19px;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.subject-meta {
+  font-size: 13px;
+  color: #FEF9C3;
+}
+
+.chapter-header {
+  margin-bottom: 12px;
+}
+.chapter-header .section-title { float: left; }
+.semester-tabs { float: right; }
+
+.semester-filter-tabs {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background-color: #F8FAFC;
+  border: 2px dashed #CBD5E1;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.semester-block {
+  margin-bottom: 20px;
+}
+
+.semester-header-bar {
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+
+.semester-header-bar.ganjil-bar {
+  background-color: #EFF6FF;
+  border-left: 6px solid #2563EB;
+}
+
+.semester-header-bar.genap-bar {
+  background-color: #FAF5FF;
+  border-left: 6px solid #7C3AED;
+}
+
+.semester-pill {
+  font-weight: bold;
+  font-size: 13px;
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  margin-right: 8px;
+  color: #FFFFFF;
+}
+
+.semester-pill.pill-orange {
+  background-color: #EA580C;
+}
+
+.semester-pill.pill-purple {
+  background-color: #7C3AED;
+}
+
+.semester-note {
+  font-size: 13px;
+  color: #475569;
+  display: inline-block;
+}
+
+.semester-divider-line {
+  border-top: 2px dashed #CBD5E1;
+  margin: 22px 0;
+}
+
+.period-heading {
+  background-color: #E0E7FF;
+  border-left: 6px solid #4F46E5;
+  color: #312E81;
+  font-weight: bold;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: 12px 0 8px 0;
+}
+
+.chapter-row {
+  background-color: #FFFFFF;
+  border: 3px solid #93C5FD;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.chapter-row.chapter-done {
+  background-color: #F0FDF4;
+  border-color: #4ADE80;
+}
+
+.chapter-info {
+  float: left;
+  width: 68%;
+}
+
+.chapter-title {
+  font-weight: bold;
+  font-size: 17px;
+  color: #0F172A;
+}
+
+.chapter-progress {
+  margin-top: 4px;
+  font-size: 14px;
+  color: #475569;
+}
+
+.star-gold { color: #F59E0B; font-size: 19px; }
+.star-dim  { color: #CBD5E1; font-size: 19px; }
+
+.chapter-action {
+  float: right;
+  padding-top: 4px;
+}
+
+/* ==================== ARENA KUIS ==================== */
+.quiz-hud {
+  background-color: #1E293B;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.hud-left { float: left; }
+.hud-right { float: right; }
+
+.hud-pill {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 12px;
+  font-weight: bold;
+  font-size: 14px;
+  margin: 2px;
+  color: #FFFFFF;
+}
+.hud-blue   { background-color: #0284C7; }
+.hud-purple { background-color: #7C3AED; }
+.hud-orange { background-color: #EA580C; }
+.hud-green  { background-color: #16A34A; }
+.hud-gold   { background-color: #EAB308; color: #1E293B; }
+
+.essay-panel {
+  background-color: #FEF3C7;
+  border: 3px solid #F59E0B;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.math-hint {
+  background-color: #DBEAFE;
+  border: 2px solid #3B82F6;
+  color: #1E40AF;
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.essay-input {
+  float: left;
+  width: 72%;
+  margin-right: 2%;
+}
+
+.essay-submit-btn {
+  float: left;
+  width: 26%;
+  padding: 11px 10px;
+}
+
+.question-card {
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 12px;
+  min-height: 150px;
+}
+
+.question-image-wrap {
+  float: left;
+  width: 38%;
+  margin-right: 3%;
+  text-align: center;
+}
+
+.question-image-wrap img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+  border: 3px solid #93C5FD;
+}
+
+.question-text-wrap.with-image {
+  float: left;
+  width: 59%;
+}
+
+.question-label {
+  font-size: 14px;
+  font-weight: bold;
+  color: #0284C7;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.question-text {
+  font-size: 21px;
+  font-weight: bold;
+  color: #0F172A;
+}
+
+.feedback-bar {
+  padding: 11px 14px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  font-weight: bold;
+  text-align: center;
+  font-size: 17px;
+}
+.fb-correct { background-color: #DCFCE7; border: 3px solid #16A34A; color: #166534; }
+.fb-wrong   { background-color: #FEE2E2; border: 3px solid #EF4444; color: #991B1B; }
+
+/* 4 Tombol Pilihan Ganda Penuh Warna */
+.options-grid {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.option-btn {
+  float: left;
+  width: 48.5%;
+  margin-bottom: 12px;
+  padding: 16px 14px;
+  border: none;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: bold;
+  color: #FFFFFF;
+  text-align: left;
+  cursor: pointer;
+  min-height: 64px;
+}
+
+.option-btn.opt-left  { margin-right: 3%; }
+.option-btn.opt-color-0 { background-color: #2563EB; border-bottom: 5px solid #1D4ED8; }
+.option-btn.opt-color-1 { background-color: #EA580C; border-bottom: 5px solid #C2410C; }
+.option-btn.opt-color-2 { background-color: #7C3AED; border-bottom: 5px solid #5B21B6; }
+.option-btn.opt-color-3 { background-color: #0D9488; border-bottom: 5px solid #0F766E; }
+
+.opt-letter {
+  display: inline-block;
+  background-color: #FFFFFF;
+  color: #0F172A;
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+  text-align: center;
+  border-radius: 15px;
+  margin-right: 10px;
+  font-weight: bold;
+}
+
+/* Efek kedip hijau saat PG benar (dikontrol JS ES5 setInterval) */
+.option-btn.option-blink-green {
+  background-color: #22C55E !important;
+  border-bottom: 5px solid #15803D !important;
+  color: #FFFFFF !important;
+}
+
+.option-btn.option-blink-flash {
+  background-color: #86EFAC !important;
+  border-bottom: 5px solid #16A34A !important;
+  color: #14532D !important;
+}
+
+/* Penanda salah (TIDAK menampilkan jawaban benar) */
+.option-btn.option-wrong {
+  background-color: #EF4444 !important;
+  border-bottom: 5px solid #B91C1C !important;
+  color: #FFFFFF !important;
+}
+
+.quiz-footer {
+  margin-top: 6px;
+}
+.quiz-footer .btn-green { float: right; }
+
+/* ==================== RESULT & HALL OF FAME ==================== */
+.result-card {
+  text-align: center;
+}
+
+.result-badge {
+  display: inline-block;
+  background-color: #0284C7;
+  color: #FFFFFF;
+  font-size: 22px;
+  font-weight: bold;
+  padding: 8px 22px;
+  border-radius: 24px;
+  margin-bottom: 10px;
+}
+
+.result-stars {
+  font-size: 56px;
+  line-height: 1.1;
+  margin: 8px 0;
+  letter-spacing: 6px;
+}
+
+.result-subtitle {
+  font-size: 18px;
+  font-weight: bold;
+  color: #334155;
+  margin-bottom: 18px;
+}
+
+.result-stats {
+  width: 100%;
+  margin-bottom: 18px;
+}
+
+.stat-box {
+  float: left;
+  width: 31.3%;
+  margin: 0 1%;
+  border-radius: 14px;
+  padding: 14px 8px;
+  color: #FFFFFF;
+}
+.stat-gold  { background-color: #EAB308; color: #1E293B; }
+.stat-green { background-color: #16A34A; }
+.stat-blue  { background-color: #2563EB; }
+
+.stat-label { font-size: 13px; font-weight: bold; }
+.stat-value { font-size: 26px; font-weight: bold; margin-top: 4px; }
+
+.hof-header { margin-bottom: 12px; }
+.hof-header-left { float: left; width: 72%; }
+.hof-header-left h2 { margin: 0 0 4px 0; color: #B45309; }
+.hof-header-left p  { margin: 0; color: #475569; }
+.hof-header-right { float: right; padding-top: 6px; }
+
+.hof-filters {
+  background-color: #FEF3C7;
+  border: 2px solid #F59E0B;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.hof-my-rank {
+  float: right;
+  font-weight: bold;
+  color: #92400E;
+  padding-top: 6px;
+}
+
+.hof-podium {
+  margin-bottom: 14px;
+}
+
+.podium-card {
+  float: left;
+  width: 31.3%;
+  margin: 0 1% 10px 1%;
+  border-radius: 14px;
+  padding: 14px 10px;
+  text-align: center;
+  color: #1E293B;
+}
+.podium-1 { background-color: #FDE047; border: 3px solid #CA8A04; }
+.podium-2 { background-color: #E2E8F0; border: 3px solid #64748B; }
+.podium-3 { background-color: #FED7AA; border: 3px solid #EA580C; }
+
+.podium-medal { font-size: 30px; }
+.podium-name  { font-weight: bold; font-size: 17px; margin: 4px 0; }
+.podium-meta  { font-size: 13px; color: #334155; }
+.podium-score { font-weight: bold; margin-top: 6px; color: #0F172A; }
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hof-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #FFFFFF;
+}
+
+.hof-table th {
+  background-color: #0284C7;
+  color: #FFFFFF;
+  padding: 10px 8px;
+  text-align: left;
+}
+
+.hof-table td {
+  padding: 9px 8px;
+  border-bottom: 2px solid #E2E8F0;
+}
+
+.hof-table tr.row-me td {
+  background-color: #FEF08A;
+  font-weight: bold;
+}
+
+/* ==================== RESPONSIVE BREAKPOINTS (LEGACY MEDIA QUERIES) ==================== */
+@media screen and (max-width: 768px) {
+  .welcome-hero,
+  .welcome-form-card,
+  .greeting-left,
+  .greeting-right,
+  .chapter-info,
+  .chapter-action,
+  .question-image-wrap,
+  .question-text-wrap.with-image,
+  .essay-input,
+  .essay-submit-btn,
+  .hof-header-left,
+  .hof-header-right,
+  .top-bar-left,
+  .top-bar-right,
+  .life-bar-left,
+  .life-bar-right {
+    float: none;
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .welcome-hero { margin-bottom: 12px; }
+  .greeting-right, .hof-header-right, .chapter-action, .top-bar-right, .life-bar-right { margin-top: 8px; }
+  .essay-submit-btn { margin-top: 8px; }
+
+  .subject-card {
+    width: 48%;
+    margin: 0 1% 10px 1%;
+  }
+
+  .option-btn,
+  .option-btn.opt-left {
+    float: none;
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .podium-card {
+    float: none;
+    width: 100%;
+    margin: 0 0 10px 0;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .app-shell { padding: 8px; }
+  .subject-card {
+    float: none;
+    width: 100%;
+    margin: 0 0 10px 0;
+  }
+  .stat-box {
+    float: none;
+    width: 100%;
+    margin: 0 0 8px 0;
+  }
+  .question-text { font-size: 18px; }
+}

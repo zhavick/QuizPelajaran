@@ -1,0 +1,4 @@
+id,jenjang,mata_pelajaran,semester,periode_semester,bab,tipe_soal,pertanyaan,opsi_a,opsi_b,opsi_c,opsi_d,kunci_jawaban,pembahasan,poin,gambar
+,SD,Fiqih SD Kelas 1,1,awal_tengah,Bab 1: Mengenal Rukun Islam,PG,Contoh pertanyaan pilihan ganda...,Pilihan A,Pilihan B,Pilihan C,Pilihan D,A,Pembahasan jawaban di sini,100,
+,SD,Fiqih SD Kelas 1,1,awal_tengah,Bab 1: Mengenal Rukun Islam,BS,Contoh pernyataan benar atau salah.,Benar,Salah,,,Benar,Pembahasan benar/salah,100,
+,SD,Fiqih SD Kelas 1,1,awal_tengah,Bab 1: Mengenal Rukun Islam,ESAI,Contoh pertanyaan esai singkat?,,,,,kunci utama|kunci alternatif,Pembahasan esai,150,

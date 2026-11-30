@@ -1,0 +1,434 @@
+using System.Text.Json;
+using QuizApp.Api.Data;
+using QuizApp.Api.Models;
+using QuizApp.Api.Services;
+
+namespace QuizApp.Api.Endpoints;
+
+public static class PlayEndpoints
+{
+    public static void Map(WebApplication app)
+    {
+        app.MapGet("/quiz/api/play", StartQuiz);
+        app.MapPost("/quiz/api/play/answer", SubmitAnswer);
+        app.MapPost("/quiz/api/play/finish", FinishQuiz);
+    }
+
+    private static IResult StartQuiz(
+        HttpRequest httpReq,
+        long subjectId,
+        long chapterId,
+        Db db,
+        TokenService tokens,
+        QuizSessionStore sessions,
+        IClock clock)
+    {
+        var (user, err) = AuthHelper.RequireStudent(httpReq, db, tokens, requireCompletedProfile: true);
+        if (err != null) return err;
+
+        var userId = user!.L("id");
+        var userLevel = user!.S("education_level");
+        var now = clock.UtcNow;
+
+        using var conn = db.Open();
+
+        // Cek kuota 5 nyawa global
+        var lifeStatus = LifeService.Get(conn, userId, now);
+        if (lifeStatus.CurrentLives <= 0)
+        {
+            return Results.Json(new
+            {
+                error = "Nyawa kamu habis (0/5). Silakan tunggu pemulihan waktu atau klik Top-Up Nyawa jika sudah tersedia.",
+                code = "NO_LIVES",
+                lives = lifeStatus
+            }, statusCode: 403);
+        }
+
+        // Validasi mata pelajaran + isolasi ketat jenjang
+        var subject = conn.QueryOne(
+            """
+            SELECT s.id, s.name, s.essay_mode, s.pg_count, s.essay_count, c.name AS level_name
+            FROM subjects s
+            JOIN categories c ON c.id = s.category_id
+            WHERE s.id = @subjectId AND s.is_active = 1
+            """,
+            new { subjectId });
+
+        if (subject == null)
+            return Results.NotFound(new { error = "Mata pelajaran tidak ditemukan." });
+
+        if (!string.Equals(subject.S("level_name"), userLevel, StringComparison.OrdinalIgnoreCase))
+            return Results.Json(new
+            {
+                error = $"Mata pelajaran {subject.S("name")} tidak tersedia untuk jenjang {userLevel}.",
+                code = "LEVEL_MISMATCH"
+            }, statusCode: 403);
+
+        // Validasi bab milik mata pelajaran terkait (memastikan kesesuaian bab & periode semester)
+        var chapter = conn.QueryOne(
+            """
+            SELECT id, subject_id, semester, semester_period, chapter_number, title
+            FROM chapters
+            WHERE id = @chapterId AND subject_id = @subjectId AND is_active = 1
+            """,
+            new { chapterId, subjectId });
+
+        if (chapter == null)
+            return Results.NotFound(new { error = "Bab tidak ditemukan pada mata pelajaran ini." });
+
+        // Ambil soal khusus dari chapterId ini (tidak pernah tercampur periode semester lain)
+        var qRows = conn.Query(
+            """
+            SELECT id, type, question_text, image_url, options_json, answer_key, points
+            FROM questions
+            WHERE subject_id = @subjectId AND chapter_id = @chapterId
+            """,
+            new { subjectId, chapterId });
+
+        if (qRows.Count == 0)
+            return Results.NotFound(new { error = "Belum ada soal pada bab ini." });
+
+        var pgLimit = Math.Max(1, subject.I("pg_count"));
+        var essayLimit = Math.Max(1, subject.I("essay_count"));
+
+        var rng = Random.Shared;
+        var mcRows = qRows.Where(r => r.S("type") == "multiple_choice").OrderBy(_ => rng.Next()).ToList();
+        var tfRows = qRows.Where(r => r.S("type") == "true_false").OrderBy(_ => rng.Next()).ToList();
+        var esRows = qRows.Where(r => r.S("type") == "essay").OrderBy(_ => rng.Next()).Take(essayLimit).ToList();
+
+        // Gabungkan MC & TF sesuai kuota pg_count, lalu bagi ke Babak 1 (PG) & Babak 2 (PG/BS), Babak 3 (Esai)
+        var pgSelected = mcRows.Concat(tfRows).Take(pgLimit).ToList();
+        var mcSelected = pgSelected.Where(r => r.S("type") == "multiple_choice").ToList();
+        var tfSelected = pgSelected.Where(r => r.S("type") == "true_false").ToList();
+
+        var stage1Count = tfSelected.Count > 0 ? mcSelected.Count : (int)Math.Ceiling(mcSelected.Count / 2.0);
+        var ordered = new List<(Dictionary<string, object?> Row, int Stage)>();
+
+        for (var i = 0; i < mcSelected.Count; i++)
+            ordered.Add((mcSelected[i], i < stage1Count ? 1 : 2));
+        foreach (var r in tfSelected)
+            ordered.Add((r, 2));
+        foreach (var r in esRows)
+            ordered.Add((r, 3));
+
+        var sessionId = Guid.NewGuid().ToString("N");
+        var activeQuestions = new Dictionary<long, ActiveQuizQuestion>();
+        var clientQuestions = new List<PlayQuestionDto>();
+        var maxPossible = 0;
+
+        foreach (var (r, stage) in ordered)
+        {
+            var qId = r.L("id");
+            var type = r.S("type");
+            var points = Math.Max(10, r.I("points"));
+            var rawKey = r.S("answer_key");
+            maxPossible += points;
+
+            string[]? clientOptions = null;
+            var shuffledCorrectIdx = 0;
+
+            if (type == "multiple_choice")
+            {
+                var origOptions = ParseOptions(r.SN("options_json"));
+                var origCorrect = int.TryParse(rawKey, out var parsedIdx) ? parsedIdx : 0;
+                if (origCorrect < 0 || origCorrect >= origOptions.Length) origCorrect = 0;
+
+                // Acak posisi jawaban Pilihan Ganda menggunakan Fisher-Yates
+                var (shuffled, newIdx) = QuizEvaluatorService.ShuffleMultipleChoice(origOptions, origCorrect, rng);
+                clientOptions = shuffled;
+                shuffledCorrectIdx = newIdx;
+            }
+            else if (type == "true_false")
+            {
+                var origOptions = ParseOptions(r.SN("options_json"));
+                clientOptions = origOptions.Length >= 2 ? origOptions : new[] { "Benar", "Salah" };
+                shuffledCorrectIdx = int.TryParse(rawKey, out var parsedIdx) ? parsedIdx : 0;
+            }
+
+            activeQuestions[qId] = new ActiveQuizQuestion
+            {
+                QuestionId = qId,
+                Stage = stage,
+                Type = type,
+                ShuffledCorrectIndex = shuffledCorrectIdx,
+                AnswerKey = rawKey,
+                Points = points
+            };
+
+            // PENTING: answer_key / correctIndex TIDAK dikirim ke klien (anti-bocoran)
+            clientQuestions.Add(new PlayQuestionDto(
+                Id: qId,
+                Stage: stage,
+                Type: type,
+                QuestionText: r.S("question_text"),
+                ImageUrl: r.SN("image_url"),
+                Options: clientOptions,
+                Points: points));
+        }
+
+        var session = new ActiveQuizSession
+        {
+            SessionId = sessionId,
+            UserId = userId,
+            PlayerName = user!.S("full_name"),
+            SubjectId = subjectId,
+            SubjectName = subject.S("name"),
+            EssayMode = subject.S("essay_mode"),
+            ChapterId = chapterId,
+            ChapterTitle = chapter.S("title"),
+            CreatedAtUtc = now,
+            MaxPossibleScore = maxPossible,
+            Questions = activeQuestions
+        };
+        sessions.Add(session);
+
+        return Results.Ok(new
+        {
+            sessionId,
+            subject = new
+            {
+                id = subject.L("id"),
+                name = subject.S("name"),
+                level = subject.S("level_name"),
+                essayMode = subject.S("essay_mode")
+            },
+            chapter = new
+            {
+                id = chapter.L("id"),
+                semester = chapter.I("semester"),
+                semesterPeriod = chapter.S("semester_period"),
+                chapterNumber = chapter.I("chapter_number"),
+                title = chapter.S("title")
+            },
+            lives = lifeStatus,
+            questions = clientQuestions
+        });
+    }
+
+    private static IResult SubmitAnswer(
+        HttpRequest httpReq,
+        SubmitAnswerRequest req,
+        Db db,
+        TokenService tokens,
+        QuizSessionStore sessions,
+        IClock clock)
+    {
+        var (user, err) = AuthHelper.RequireStudent(httpReq, db, tokens, requireCompletedProfile: true);
+        if (err != null) return err;
+
+        var userId = user!.L("id");
+        var now = clock.UtcNow;
+        var session = sessions.Get(req.SessionId ?? "", userId, now);
+        if (session == null)
+            return Results.NotFound(new { error = "Sesi kuis tidak ditemukan atau sudah berakhir." });
+
+        using var conn = db.Open();
+        lock (session.SyncLock)
+        {
+            if (!session.Questions.TryGetValue(req.QuestionId, out var q))
+                return Results.NotFound(new { error = "Soal tidak ditemukan dalam sesi ini." });
+
+            if (q.Answered)
+                return Results.BadRequest(new { error = "Soal ini sudah dijawab." });
+
+            var currentLives = LifeService.Get(conn, userId, now);
+            if (currentLives.CurrentLives <= 0)
+            {
+                return Results.Json(new
+                {
+                    error = "Nyawa kamu habis.",
+                    code = "NO_LIVES",
+                    lives = currentLives
+                }, statusCode: 403);
+            }
+
+            bool isCorrect;
+            int earned = 0;
+            string matchType;
+            string feedback;
+
+            if (q.Type is "multiple_choice" or "true_false")
+            {
+                if (!req.SelectedIndex.HasValue)
+                    return Results.BadRequest(new { error = "Pilihan jawaban wajib dikirim." });
+
+                isCorrect = req.SelectedIndex.Value == q.ShuffledCorrectIndex;
+                if (isCorrect)
+                {
+                    session.Streak++;
+                    var mult = session.Streak >= 5 ? 3 : (session.Streak >= 3 ? 2 : 1);
+                    earned = q.Points * mult;
+                    matchType = "exact";
+                    feedback = mult > 1 ? $"Benar! Streak x{mult}!" : "Benar!";
+                }
+                else
+                {
+                    session.Streak = 0;
+                    matchType = "wrong";
+                    // Anti-bocoran: tidak menampilkan kunci jawaban benar
+                    feedback = "Belum tepat, yuk lanjut ke soal berikutnya!";
+                }
+            }
+            else
+            {
+                var eval = QuizEvaluatorService.EvaluateEssay(req.EssayAnswer, q.AnswerKey, session.EssayMode);
+                isCorrect = eval.IsCorrect;
+                matchType = eval.MatchType;
+                feedback = eval.Feedback;
+                if (isCorrect)
+                {
+                    session.Streak++;
+                    earned = (int)Math.Round(q.Points * eval.ScoreRatio);
+                }
+                else
+                {
+                    session.Streak = 0;
+                }
+            }
+
+            q.Answered = true;
+            q.IsCorrect = isCorrect;
+            q.PointsEarned = earned;
+            session.TotalScore += earned;
+
+            LifeStatus updatedLives = isCorrect
+                ? currentLives
+                : LifeService.LoseOne(conn, userId, now);
+
+            return Results.Ok(new
+            {
+                questionId = q.QuestionId,
+                isCorrect,
+                matchType,
+                feedback,
+                pointsEarned = earned,
+                streak = session.Streak,
+                totalScore = session.TotalScore,
+                lives = updatedLives,
+                outOfLives = updatedLives.CurrentLives <= 0
+            });
+        }
+    }
+
+    private static IResult FinishQuiz(
+        HttpRequest httpReq,
+        FinishQuizRequest req,
+        Db db,
+        TokenService tokens,
+        QuizSessionStore sessions,
+        IClock clock)
+    {
+        var (user, err) = AuthHelper.RequireStudent(httpReq, db, tokens, requireCompletedProfile: true);
+        if (err != null) return err;
+
+        var userId = user!.L("id");
+        var now = clock.UtcNow;
+        var session = sessions.Get(req.SessionId ?? "", userId, now);
+        if (session == null)
+            return Results.NotFound(new { error = "Sesi kuis tidak ditemukan atau sudah selesai." });
+
+        int totalQuestions, correctPg, correctEssay, correctTotal, totalScore, starsEarned;
+        double accuracyPercent;
+
+        lock (session.SyncLock)
+        {
+            totalQuestions = session.Questions.Count;
+            correctPg = session.Questions.Values.Count(q => q.Type != "essay" && q.IsCorrect);
+            correctEssay = session.Questions.Values.Count(q => q.Type == "essay" && q.IsCorrect);
+            correctTotal = correctPg + correctEssay;
+            totalScore = session.TotalScore;
+
+            var ratio = totalQuestions > 0 ? (double)correctTotal / totalQuestions : 0.0;
+            accuracyPercent = Math.Round(ratio * 100.0, 1);
+            starsEarned = QuizEvaluatorService.CalculateStars(correctTotal, totalQuestions, ratio);
+        }
+
+        var nowStr = LifeService.Format(now);
+        bool isNewBest;
+        LifeStatus lives;
+
+        using (var conn = db.Open())
+        using (var tx = conn.BeginTransaction())
+        {
+            conn.Exec(
+                """
+                INSERT INTO scores (user_id, subject_id, chapter_id, player_name, total_score, stars_earned, correct_pg, correct_essay, played_at)
+                VALUES (@userId, @subjectId, @chapterId, @playerName, @totalScore, @starsEarned, @correctPg, @correctEssay, @nowStr)
+                """,
+                new
+                {
+                    userId,
+                    subjectId = session.SubjectId,
+                    chapterId = session.ChapterId,
+                    playerName = session.PlayerName,
+                    totalScore,
+                    starsEarned,
+                    correctPg,
+                    correctEssay,
+                    nowStr
+                }, tx);
+
+            var prev = conn.QueryOne(
+                "SELECT best_stars, best_score FROM user_progress WHERE user_id=@userId AND chapter_id=@chapterId",
+                new { userId, chapterId = session.ChapterId }, tx);
+
+            var prevStars = prev?.I("best_stars") ?? -1;
+            var prevScore = prev?.I("best_score") ?? -1;
+            isNewBest = starsEarned > prevStars || totalScore > prevScore;
+
+            conn.Exec(
+                """
+                INSERT INTO user_progress (user_id, subject_id, chapter_id, best_stars, best_score, is_completed, completed_at)
+                VALUES (@userId, @subjectId, @chapterId, @starsEarned, @totalScore, 1, @nowStr)
+                ON CONFLICT(user_id, chapter_id) DO UPDATE SET
+                    best_stars = CASE WHEN excluded.best_stars > user_progress.best_stars THEN excluded.best_stars ELSE user_progress.best_stars END,
+                    best_score = CASE WHEN excluded.best_score > user_progress.best_score THEN excluded.best_score ELSE user_progress.best_score END,
+                    is_completed = 1,
+                    completed_at = @nowStr
+                """,
+                new
+                {
+                    userId,
+                    subjectId = session.SubjectId,
+                    chapterId = session.ChapterId,
+                    starsEarned,
+                    totalScore,
+                    nowStr
+                }, tx);
+
+            tx.Commit();
+            lives = LifeService.Get(conn, userId, now);
+        }
+
+        sessions.Remove(session.SessionId);
+
+        return Results.Ok(new
+        {
+            subjectName = session.SubjectName,
+            chapterTitle = session.ChapterTitle,
+            totalScore,
+            starsEarned,
+            maxStars = 3,
+            accuracyPercent,
+            correctPg,
+            correctEssay,
+            correctTotal,
+            totalQuestions,
+            isNewBest,
+            lives
+        });
+    }
+
+    private static string[] ParseOptions(string? optionsJson)
+    {
+        if (string.IsNullOrWhiteSpace(optionsJson)) return Array.Empty<string>();
+        try
+        {
+            return JsonSerializer.Deserialize<string[]>(optionsJson) ?? Array.Empty<string>();
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+}

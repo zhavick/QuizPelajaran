@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Petualangan Kuis Pintar - SDIT Darul Hikmah</title>
+  <link rel="stylesheet" href="/quiz/css/style.css">
+</head>
+<body class="theme-sd">
+  <div id="app-shell" class="app-shell">
+
+    <!-- ==================== HEADER UTAMA ==================== -->
+    <div id="top-bar" class="top-bar clearfix">
+      <div class="top-bar-left">
+        <span class="brand-badge">&#9733; KUIS PINTAR SDIT DARUL HIKMAH</span>
+        <span id="top-user-info" class="top-user-info"></span>
+      </div>
+      <div class="top-bar-right" id="top-bar-actions">
+        <button type="button" id="btn-nav-hof" class="btn btn-gold btn-sm hidden" onclick="QuizApp.showHallOfFame()">&#127942; Hall of Fame</button>
+        <button type="button" id="btn-nav-menu" class="btn btn-sky btn-sm hidden" onclick="QuizApp.showMenu()">&#128218; Mapel</button>
+        <button type="button" id="btn-nav-logout" class="btn btn-coral btn-sm hidden" onclick="QuizApp.logout()">Keluar</button>
+      </div>
+    </div>
+
+    <!-- ==================== BAR NYAWA GLOBAL (5 NYAWA) ==================== -->
+    <div id="life-bar" class="life-bar clearfix hidden">
+      <div class="life-bar-left">
+        <span class="life-label">Nyawa Global:</span>
+        <span id="life-hearts" class="life-hearts"></span>
+        <span id="life-text" class="life-text"></span>
+      </div>
+      <div class="life-bar-right">
+        <span id="life-timer" class="life-timer"></span>
+        <button type="button" id="btn-topup-life" class="btn btn-green btn-sm hidden" onclick="QuizMenu.topUpLives()">+ Top-Up Nyawa</button>
+      </div>
+    </div>
+
+    <!-- ==================== NOTIFIKASI BANNER ==================== -->
+    <div id="global-alert" class="alert-box hidden"></div>
+
+    <!-- ==================== VIEW 1: WELCOME / DAFTAR / LOGIN ==================== -->
+    <div id="view-welcome" class="view-panel">
+      <div class="welcome-grid clearfix">
+        <div class="welcome-hero">
+          <div class="mascot-circle">&#127891;</div>
+          <h1 class="hero-title">Petualangan Kuis Pintar SDIT Darul Hikmah!</h1>
+          <p class="hero-subtitle">Halo Sobat Pintar SDIT Darul Hikmah! Ayo daftar atau masuk dulu, pilih mata pelajaran &amp; bab semestermu, kumpulkan <strong>Bintang &#9733;</strong>, dan raih posisi di <strong>Hall of Fame</strong>!</p>
+          <div class="hero-badges">
+            <span class="pill pill-yellow">&#9733; Kumpulkan Bintang</span>
+            <span class="pill pill-green">&#10084; 5 Nyawa Global</span>
+            <span class="pill pill-purple">&#127942; Hall of Fame</span>
+          </div>
+        </div>
+
+        <div class="welcome-form-card">
+          <div class="tab-bar clearfix">
+            <button type="button" id="tab-register" class="tab-btn tab-active" onclick="QuizAuth.switchTab('register')">Daftar Akun Baru</button>
+            <button type="button" id="tab-login" class="tab-btn" onclick="QuizAuth.switchTab('login')">Masuk Akun</button>
+          </div>
+
+          <!-- Form Daftar Wajib -->
+          <form id="form-register" onsubmit="return QuizAuth.submitRegister(event);">
+            <div class="form-group">
+              <label for="reg-name">Nama Lengkap</label>
+              <input type="text" id="reg-name" class="form-input" placeholder="Contoh: Budi Santoso" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-phone">Nomor Telepon (Wajib)</label>
+              <input type="tel" id="reg-phone" class="form-input" placeholder="Contoh: 081234567890" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-email">Email (Wajib)</label>
+              <input type="email" id="reg-email" class="form-input" placeholder="Contoh: budi@email.com" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-password">Password (Minimal 6 karakter)</label>
+              <input type="password" id="reg-password" class="form-input" placeholder="Buat password rahasia" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-level">Pilih Jenjang Pendidikan</label>
+              <select id="reg-level" class="form-input" onchange="QuizAuth.onRegisterLevelChange()">
+                <option value="SD">SD (Kelas 1 - 6)</option>
+                <option value="SMP">SMP (Kelas 7 - 9)</option>
+                <option value="SMA">SMA (Kelas 10 - 12)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="reg-grade">Pilih Kelas</label>
+              <select id="reg-grade" class="form-input">
+                <option value="*">* (Semua Kelas)</option>
+                <option value="1" selected>Kelas 1</option>
+                <option value="2">Kelas 2</option>
+                <option value="3">Kelas 3</option>
+                <option value="4">Kelas 4</option>
+                <option value="5">Kelas 5</option>
+                <option value="6">Kelas 6</option>
+              </select>
+            </div>
+            <button type="submit" id="btn-register-submit" class="btn btn-orange btn-lg btn-block">DAFTAR &amp; LANJUTKAN &raquo;</button>
+          </form>
+
+          <!-- Form Login -->
+          <form id="form-login" class="hidden" onsubmit="return QuizAuth.submitLogin(event);">
+            <div class="form-group">
+              <label for="login-id">Email atau Nomor Telepon</label>
+              <input type="text" id="login-id" class="form-input" placeholder="Masukkan email atau no. telp" required>
+            </div>
+            <div class="form-group">
+              <label for="login-password">Password</label>
+              <input type="password" id="login-password" class="form-input" placeholder="Masukkan password" required>
+            </div>
+            <button type="submit" id="btn-login-submit" class="btn btn-green btn-lg btn-block">MASUK &amp; MULAI BERMAIN &raquo;</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 2: LENGKAPI PROFIL SEKOLAH ==================== -->
+    <div id="view-profile" class="view-panel hidden">
+      <div class="card card-center">
+        <div class="card-header-banner">
+          <h2>&#127979; Langkah 2: Lengkapi Data Sekolah Kamu</h2>
+          <p>Isi nama sekolah, kelas, dan nama wali kelas sebelum memulai kuis ya!</p>
+        </div>
+        <div id="profile-sync-banner" class="info-banner hidden"></div>
+        <form id="form-profile" onsubmit="return QuizAuth.submitSchoolProfile(event);">
+          <div class="form-group">
+            <label for="prof-level-display">Jenjang Terpilih (Otomatis menyesuaikan Kelas)</label>
+            <select id="prof-level-display" class="form-input" onchange="QuizAuth.onProfileLevelChange()">
+              <option value="SD">SD (Kelas 1 - 6)</option>
+              <option value="SMP">SMP (Kelas 7 - 9)</option>
+              <option value="SMA">SMA (Kelas 10 - 12)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="prof-grade">Kelas (1 - 12)</label>
+            <select id="prof-grade" class="form-input" onchange="QuizAuth.onProfileGradeChange()">
+              <option value="*">* (Semua Kelas)</option>
+              <option value="1">Kelas 1 (SD)</option>
+              <option value="2">Kelas 2 (SD)</option>
+              <option value="3">Kelas 3 (SD)</option>
+              <option value="4">Kelas 4 (SD)</option>
+              <option value="5">Kelas 5 (SD)</option>
+              <option value="6">Kelas 6 (SD)</option>
+              <option value="7">Kelas 7 (SMP)</option>
+              <option value="8">Kelas 8 (SMP)</option>
+              <option value="9">Kelas 9 (SMP)</option>
+              <option value="10">Kelas 10 (SMA)</option>
+              <option value="11">Kelas 11 (SMA)</option>
+              <option value="12">Kelas 12 (SMA)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="prof-school">Nama Sekolah</label>
+            <input type="text" id="prof-school" class="form-input" placeholder="Contoh: SDIT Darul Hikmah" value="SDIT Darul Hikmah" required>
+          </div>
+          <div class="form-group">
+            <label for="prof-teacher">Nama Wali Kelas</label>
+            <input type="text" id="prof-teacher" class="form-input" placeholder="Contoh: Ibu Siti Aminah, S.Pd." required>
+          </div>
+          <button type="submit" id="btn-profile-submit" class="btn btn-green btn-lg btn-block">SIMPAN PROFIL &amp; PILIH MAPEL &raquo;</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3: MENU MAPEL & BAB SEMESTER ==================== -->
+    <div id="view-menu" class="view-panel hidden">
+      <div class="greeting-banner clearfix">
+        <div class="greeting-left">
+          <h2 id="menu-greeting-title">Halo Sobat Pintar!</h2>
+          <p id="menu-greeting-sub">Pilih mata pelajaran dan bab semester yang ingin kamu tuntaskan.</p>
+        </div>
+        <div class="greeting-right">
+          <button type="button" class="btn btn-gold" onclick="QuizApp.showHallOfFame()">&#127942; Lihat Hall of Fame</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="clearfix" style="margin-bottom: 12px;">
+          <h3 class="section-title" style="float: left; margin-bottom: 0;">&#128214; Mata Pelajaran Jenjang <span id="menu-level-badge" class="badge-level">SD</span></h3>
+          <div style="float: right;">
+            <label for="menu-grade-filter" style="font-weight: bold; margin-right: 6px; font-size: 13px;">Tampilan Kelas:</label>
+            <select id="menu-grade-filter" class="form-input" style="display: inline-block; width: auto; padding: 4px 8px; font-size: 13px;" onchange="QuizMenu.onGradeFilterChange()">
+              <option value="*">* (Semua Kelas)</option>
+              <option value="1">Kelas 1</option>
+              <option value="2">Kelas 2</option>
+              <option value="3">Kelas 3</option>
+              <option value="4">Kelas 4</option>
+              <option value="5">Kelas 5</option>
+              <option value="6">Kelas 6</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Pembagian Batas Semester Ganjil & Genap -->
+        <div class="semester-filter-tabs clearfix">
+          <span style="font-weight: bold; margin-right: 8px; font-size: 13px; color: #334155;">Pilih Semester:</span>
+          <button type="button" id="tab-sem-all" class="btn btn-orange btn-sm" onclick="QuizMenu.setSemesterView('all')" style="margin: 2px 4px; font-weight: bold;">&#128197; Semua Semester</button>
+          <button type="button" id="tab-sem-1" class="btn btn-sky btn-sm" onclick="QuizMenu.setSemesterView(1)" style="margin: 2px 4px; font-weight: bold;">&#128216; Semester 1 (Ganjil)</button>
+          <button type="button" id="tab-sem-2" class="btn btn-purple btn-sm" onclick="QuizMenu.setSemesterView(2)" style="margin: 2px 4px; font-weight: bold;">&#128217; Semester 2 (Genap)</button>
+        </div>
+
+        <div id="subject-list" class="clearfix"></div>
+      </div>
+
+      <div id="chapter-section" class="section-box hidden">
+        <div class="chapter-header clearfix">
+          <h3 class="section-title" id="selected-subject-title">Pilih Bab Materi</h3>
+          <div class="semester-tabs">
+            <button type="button" id="sem-btn-1" class="btn btn-sky btn-sm" onclick="QuizMenu.selectSemester(1)">Semester 1 (Ganjil)</button>
+            <button type="button" id="sem-btn-2" class="btn btn-purple btn-sm" onclick="QuizMenu.selectSemester(2)">Semester 2 (Genap)</button>
+          </div>
+        </div>
+        <div id="chapter-list"></div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 4: ARENA KUIS ==================== -->
+    <div id="view-play" class="view-panel hidden">
+      <div class="quiz-hud clearfix">
+        <div class="hud-left">
+          <span id="hud-subject" class="hud-pill hud-blue">Mapel</span>
+          <span id="hud-stage" class="hud-pill hud-purple">Babak 1</span>
+        </div>
+        <div class="hud-right">
+          <span id="hud-progress" class="hud-pill hud-orange">Soal 1 / 10</span>
+          <span id="hud-streak" class="hud-pill hud-green hidden">Streak x1</span>
+          <span id="hud-score" class="hud-pill hud-gold">Skor: 0</span>
+        </div>
+      </div>
+
+      <!-- Area Input Esai di bagian ATAS layar agar tidak tertutup virtual keyboard iPad -->
+      <div id="essay-panel" class="essay-panel hidden">
+        <div id="math-hint" class="math-hint hidden">
+          &#128161; <strong>Tips Matematika:</strong> Cukup ketik angka atau teks biasa tanpa simbol rumit (contoh: <code>1/2</code>, <code>0,5</code>, atau <code>25 cm2</code>).
+        </div>
+        <div class="essay-input-row clearfix">
+          <input type="text" id="essay-input" class="form-input essay-input" placeholder="Ketik jawabanmu di sini...">
+          <button type="button" id="btn-submit-essay" class="btn btn-orange essay-submit-btn" onclick="QuizGame.submitEssay()">Kirim Jawaban</button>
+        </div>
+      </div>
+
+      <!-- Kartu Pertanyaan (Mode Teks Standar & Mode Tebak Gambar) -->
+      <div id="question-card" class="question-card clearfix">
+        <div id="question-image-wrap" class="question-image-wrap hidden">
+          <img id="question-image" src="" alt="Gambar Soal">
+        </div>
+        <div id="question-text-wrap" class="question-text-wrap">
+          <div class="question-label">Pertanyaan:</div>
+          <div id="question-text" class="question-text">Memuat soal...</div>
+        </div>
+      </div>
+
+      <!-- Umpan Balik Jawaban -->
+      <div id="answer-feedback" class="feedback-bar hidden"></div>
+
+      <!-- Pilihan Ganda / Benar-Salah (4 tombol warna-warni) -->
+      <div id="options-grid" class="options-grid clearfix"></div>
+
+      <div class="quiz-footer clearfix">
+        <button type="button" class="btn btn-coral btn-sm" onclick="QuizGame.confirmExit()">&laquo; Keluar Kuis</button>
+        <button type="button" id="btn-next-question" class="btn btn-green hidden" onclick="QuizGame.nextQuestion()">Soal Berikutnya &raquo;</button>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 5: HASIL AKHIR (BINTANG & SKOR) ==================== -->
+    <div id="view-result" class="view-panel hidden">
+      <div class="card card-center result-card">
+        <div class="result-badge" id="result-title">Pelajaran Selesai!</div>
+        <div id="result-stars" class="result-stars">&#9733;&#9733;&#9733;</div>
+        <div id="result-subtitle" class="result-subtitle">Luar biasa! Kamu berhasil menyelesaikan bab ini!</div>
+
+        <div class="result-stats clearfix">
+          <div class="stat-box stat-gold">
+            <div class="stat-label">Skor Akhir</div>
+            <div class="stat-value" id="res-score">0</div>
+          </div>
+          <div class="stat-box stat-green">
+            <div class="stat-label">Akurasi</div>
+            <div class="stat-value" id="res-accuracy">0%</div>
+          </div>
+          <div class="stat-box stat-blue">
+            <div class="stat-label">Benar</div>
+            <div class="stat-value" id="res-correct">0 / 0</div>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button type="button" class="btn btn-sky btn-lg" onclick="QuizApp.showMenu()">&#128218; Pilih Bab Lain</button>
+          <button type="button" class="btn btn-gold btn-lg" onclick="QuizApp.showHallOfFame()">&#127942; Hall of Fame</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 6: HALL OF FAME ==================== -->
+    <div id="view-hof" class="view-panel hidden">
+      <div class="card">
+        <div class="hof-header clearfix">
+          <div class="hof-header-left">
+            <h2>&#127942; Hall of Fame — Peraih Bintang Terbanyak</h2>
+            <p>Peringkat berdasarkan akumulasi <strong>Bintang (&#9733;)</strong> dan <strong>Total Skor</strong> tertinggi!</p>
+          </div>
+          <div class="hof-header-right">
+            <button type="button" class="btn btn-sky" onclick="QuizApp.showMenu()">&laquo; Kembali ke Mapel</button>
+          </div>
+        </div>
+
+        <div class="hof-filters clearfix">
+          <button type="button" id="hof-filter-level" class="btn btn-orange btn-sm" onclick="QuizHof.load('level')">Jenjang Saya</button>
+          <button type="button" id="hof-filter-all" class="btn btn-purple btn-sm" onclick="QuizHof.load('all')">Semua Jenjang</button>
+          <span id="hof-my-rank" class="hof-my-rank"></span>
+        </div>
+
+        <div id="hof-podium" class="hof-podium clearfix"></div>
+        <div id="hof-table-wrap" class="table-scroll"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Pure ES5 Scripts (Kompatibel iPad 1 Safari iOS 5.1.1) -->
+  <script src="/quiz/js/api.js"></script>
+  <script src="/quiz/js/auth.js"></script>
+  <script src="/quiz/js/menu.js"></script>
+  <script src="/quiz/js/game.js"></script>
+  <script src="/quiz/js/hall-of-fame.js"></script>
+  <script src="/quiz/js/app.js"></script>
+</body>
+</html>

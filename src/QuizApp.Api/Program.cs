@@ -1,0 +1,97 @@
+using QuizApp.Api.Data;
+using QuizApp.Api.Endpoints;
+using QuizApp.Api.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Konfigurasi path database & kunci token
+var contentRoot = builder.Environment.ContentRootPath;
+var dbRelPath = builder.Configuration["QuizApp:DatabasePath"] ?? "Data/quiz.db";
+var dbFullPath = Path.IsPathRooted(dbRelPath) ? dbRelPath : Path.Combine(contentRoot, dbRelPath);
+Directory.CreateDirectory(Path.GetDirectoryName(dbFullPath)!);
+
+var keyRelPath = builder.Configuration["QuizApp:TokenKeyPath"] ?? "Data/token.key";
+var keyFullPath = Path.IsPathRooted(keyRelPath) ? keyRelPath : Path.Combine(contentRoot, keyRelPath);
+Directory.CreateDirectory(Path.GetDirectoryName(keyFullPath)!);
+
+var uploadsDir = Path.Combine(contentRoot, "wwwroot", "uploads");
+Directory.CreateDirectory(uploadsDir);
+
+// Registrasi layanan inti
+var db = new Db(dbFullPath);
+Schema.Ensure(db);
+DatabaseSeeder.Seed(db);
+
+var imageService = new ImageService(uploadsDir);
+var importExportService = new ImportExportService();
+
+// Auto-seed kurikulum SD Kelas 1–3 dari CSV secara idempoten (skip duplikat)
+var sdSeedCsv = Path.Combine(contentRoot, "Data", "seed_sd_kelas_1_3.csv");
+if (File.Exists(sdSeedCsv))
+{
+    using var fs = File.OpenRead(sdSeedCsv);
+    var preview = importExportService.BuildPreview(fs, "seed_sd_kelas_1_3.csv", db);
+    importExportService.CommitPreview(preview.PreviewId, "skip_invalid", "skip", db, imageService);
+}
+
+var tokenService = new TokenService(TokenService.LoadOrCreateKey(keyFullPath));
+
+builder.Services.AddSingleton(db);
+builder.Services.AddSingleton(tokenService);
+builder.Services.AddSingleton<IClock, SystemClock>();
+builder.Services.AddSingleton<QuizSessionStore>();
+builder.Services.AddSingleton(imageService);
+builder.Services.AddSingleton(importExportService);
+
+var app = builder.Build();
+
+// Redirect eksplisit tanpa trailing slash agar tidak bentrok dengan UseDefaultFiles() pada /quiz/ dan /quiz/admin/
+app.Use(async (ctx, next) =>
+{
+    var p = ctx.Request.Path.Value;
+    if (string.Equals(p, "/quiz", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Redirect("/quiz/");
+        return;
+    }
+    if (string.Equals(p, "/quiz/admin", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Redirect("/quiz/admin/");
+        return;
+    }
+    await next();
+});
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+AuthEndpoints.Map(app);
+LifeEndpoints.Map(app);
+CurriculumEndpoints.Map(app);
+PlayEndpoints.Map(app);
+HallOfFameEndpoints.Map(app);
+AdminEndpoints.Map(app);
+
+// Health check & status fondasi database
+app.MapGet("/quiz/api/health", (Db database) =>
+{
+    using var conn = database.Open();
+    var categories = conn.Scalar<long>("SELECT COUNT(1) FROM categories");
+    var subjects = conn.Scalar<long>("SELECT COUNT(1) FROM subjects");
+    var chapters = conn.Scalar<long>("SELECT COUNT(1) FROM chapters");
+    var questions = conn.Scalar<long>("SELECT COUNT(1) FROM questions");
+    return Results.Ok(new
+    {
+        status = "ok",
+        categories,
+        subjects,
+        chapters,
+        questions
+    });
+});
+
+app.MapGet("/", () => Results.Redirect("/quiz/"));
+
+app.Run();
+
+public partial class Program { }

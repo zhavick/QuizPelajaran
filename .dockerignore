@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.DS_Store
+src/QuizApp.Api/Data/*.db
+src/QuizApp.Api/Data/*.db-wal
+src/QuizApp.Api/Data/*.db-shm
+src/QuizApp.Api/Data/token.key
+src/QuizApp.Api/wwwroot/uploads/*
+src/deploy/publish-linux-arm64/
+Planning/
+.git/
