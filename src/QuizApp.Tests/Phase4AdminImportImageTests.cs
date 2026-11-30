@@ -155,20 +155,20 @@ public class Phase4AdminImportImageTests : IDisposable
         using var fs = File.OpenRead(csvPath);
         var preview = _ie.BuildPreview(fs, "seed_sd_kelas_1_3.csv", _db);
 
-        Assert.Equal(288, preview.Rows.Count);
+        Assert.Equal(1920, preview.Rows.Count);
         var invalid = preview.Rows.Where(r => !r.IsValid).ToList();
         Assert.True(invalid.Count == 0, string.Join(" | ", invalid.Select(r => $"Baris {r.RowNumber}: {string.Join(", ", r.Errors)}")));
 
         var commit1 = _ie.CommitPreview(preview.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Null(commit1.FailureReason);
-        Assert.Equal(288, commit1.Inserted);
+        Assert.Equal(1920, commit1.Inserted);
 
         // Pastikan idempoten saat di-import ulang dengan mode skip
         fs.Position = 0;
         var preview2 = _ie.BuildPreview(fs, "seed_sd_kelas_1_3.csv", _db);
         var commit2 = _ie.CommitPreview(preview2.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Equal(0, commit2.Inserted);
-        Assert.Equal(288, commit2.Skipped);
+        Assert.Equal(1920, commit2.Skipped);
     }
 
     [Fact]

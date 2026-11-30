@@ -6,23 +6,25 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
 
 ## 1. Daftar File di Folder Ini
 
-1. **`bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv`**
-   - Berisi **160 butir soal lengkap** (8 Bab x 20 Soal per Bab) sesuai kurikulum SDIT Darul Hikmah:
-     - **Fiqih SD Kelas 1**:
-       - Bab 1: Mengenal Rukun Islam dan Syahadatain (20 Soal)
-       - Bab 2: Thaharah dan Tata Cara Bersuci (20 Soal)
-       - Bab 3: Mengenal Shalat Fardhu Lima Waktu (20 Soal)
-       - Bab 4: Adab Harian Anak Muslim (20 Soal)
-     - **Bahasa Indonesia SD Kelas 1**:
-       - Bab 1: Mengenal Huruf dan Suku Kata (20 Soal)
-       - Bab 2: Membaca Kata dan Kalimat Santun (20 Soal)
-       - Bab 3: Memahami Cerita Bergambar dan Tokoh (20 Soal)
-       - Bab 4: Mengenal Lingkungan Sekolah dan Adab (20 Soal)
-   - Komposisi per bab: **14 Pilihan Ganda (PG)**, **3 Benar/Salah (BS)**, dan **3 Esai (ESAI)**.
-   - Poin: PG = 100 poin, BS = 100 poin, ESAI = 150 poin.
+1. **`bank_soal_sdit_darul_hikmah_1920_soal_20_per_bab.csv`**
+   - **Bank Soal Master Lengkap Seluruh Mata Pelajaran SDIT Darul Hikmah (Kelas 1–3)**.
+   - Total **1.920 butir soal** (24 Mata Pelajaran x 4 Bab = 96 Bab x 20 Soal per Bab).
+   - Setiap bab memiliki bobot standar: **18 Pilihan Ganda (PG)** dan **2 Esai (ESAI)**.
+   - Meliputi seluruh 8 mata pelajaran per jenjang kelas:
+     - Matematika SD (Kelas 1, 2, 3)
+     - Bahasa Indonesia SD (Kelas 1, 2, 3)
+     - Pendidikan Pancasila SD (Kelas 1, 2, 3)
+     - IPAS SD (Kelas 1, 2, 3)
+     - Bahasa Inggris SD (Kelas 1, 2, 3)
+     - PJOK SD (Kelas 1, 2, 3)
+     - Seni Budaya SD (Kelas 1, 2, 3)
+     - Fiqih SD (Kelas 1, 2, 3)
 
-2. **`template_kosong_bank_soal.csv`**
-   - File template kosong dengan baris header baku yang dapat diedit oleh Bapak/Ibu Guru untuk membuat bank soal mata pelajaran atau kelas lainnya.
+2. **`bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv`**
+   - Berisi **160 butir soal lengkap** (8 Bab x 20 Soal per Bab) untuk Fiqih & Bahasa Indonesia Kelas 1.
+
+3. **`template_kosong_bank_soal.csv`**
+   - File template kosong dengan baris header baku yang dapat diedit oleh Bapak/Ibu Guru untuk membuat bank soal baru.
 
 ---
 
