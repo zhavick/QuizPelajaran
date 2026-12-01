@@ -126,18 +126,22 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Equal("SD", subRes.GetProperty("level").GetString());
         var subjectNames = subRes.GetProperty("subjects").EnumerateArray()
             .Select(s => s.GetProperty("name").GetString()!).ToList();
-        // Kelas 1 melihat Matematika SD Kelas 1 (duplikat generik Matematika SD disembunyikan agar tidak dobel)
+        // Kelas 1 melihat Matematika, Pendidikan Pancasila, dan PLBJ SD Kelas 1 (duplikat generik disembunyikan agar tidak dobel)
         Assert.Contains("Matematika SD Kelas 1", subjectNames);
+        Assert.Contains("Pendidikan Pancasila SD Kelas 1", subjectNames);
+        Assert.Contains("Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD Kelas 1", subjectNames);
         Assert.DoesNotContain("Kimia SMA", subjectNames);
         // Siswa Kelas 1 tidak melihat mapel spesifik Kelas 2 & Kelas 3
         Assert.DoesNotContain(subjectNames, s => s.Contains("Kelas 2") || s.Contains("Kelas 3"));
 
-        // Namun jika meminta grade=* (Semua Kelas), mapel kelas lainnya tampil termasuk Matematika SD
+        // Namun jika meminta grade=* (Semua Kelas), mapel kelas lainnya tampil termasuk mapel generik SD
         var allSubRes = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=*");
         var allSubjectNames = allSubRes.GetProperty("subjects").EnumerateArray()
             .Select(s => s.GetProperty("name").GetString()!).ToList();
         Assert.Contains(allSubjectNames, s => s.Contains("Kelas 2"));
         Assert.Contains("Matematika SD", allSubjectNames);
+        Assert.Contains("Pendidikan Pancasila SD", allSubjectNames);
+        Assert.Contains("Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD", allSubjectNames);
 
         var mathSdId = allSubRes.GetProperty("subjects").EnumerateArray()
             .First(s => s.GetProperty("name").GetString() == "Matematika SD")

@@ -69,6 +69,8 @@ public class Phase1DatabaseTests : IDisposable
 
         Assert.Contains("Matematika SD", sdSubjects);
         Assert.Contains("IPA SD", sdSubjects);
+        Assert.Contains("Pendidikan Pancasila SD", sdSubjects);
+        Assert.Contains("Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD", sdSubjects);
         Assert.DoesNotContain("Kimia SMA", sdSubjects);
 
         // Verifikasi Matematika SD memiliki essay_mode = math_plain

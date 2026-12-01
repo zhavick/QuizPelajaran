@@ -193,17 +193,17 @@
 
 ---
 
-## Fase 8 — Kustomisasi SDIT Darul Hikmah & Bank Soal Masif (1.920 Soal)
-**Tujuan:** Mengintegrasikan kurikulum tematik & keislaman khusus SDIT Darul Hikmah untuk Kelas 1–3, menyusun bank soal 20 soal per bab (18 PG + 2 ESAI), serta menambahkan pembagian semester visual dan filter kelas responsif.
+## Fase 8 — Kustomisasi SDIT Darul Hikmah & Bank Soal Masif (2.160 Soal)
+**Tujuan:** Mengintegrasikan kurikulum tematik, keislaman, kebangsaan, dan muatan lokal DKI Jakarta khusus SDIT Darul Hikmah untuk Kelas 1–3, menyusun bank soal 20 soal per bab (18 PG + 2 ESAI), serta menambahkan pembagian semester visual dan filter kelas responsif.
 
 ### Langkah Pengerjaan
 1. **Kurikulum Khusus SDIT Darul Hikmah:**
-   * 8 Mata Pelajaran per tingkat (Kelas 1, 2, 3): *Matematika SD*, *Bahasa Indonesia SD*, *Pendidikan Pancasila SD*, *IPAS SD*, *Bahasa Inggris SD*, *PJOK SD*, *Seni Budaya SD*, dan *Fiqih SD*.
-   * Total 24 mata pelajaran SDIT dengan 96 bab (4 bab per mapel: Bab 1–2 Semester 1 Ganjil, Bab 3–4 Semester 2 Genap).
-2. **Bank Soal Masif 20 Soal per Bab (1.920 Soal):**
+   * 9 Mata Pelajaran per tingkat (Kelas 1, 2, 3): *Matematika SD*, *Bahasa Indonesia SD*, *Pendidikan Pancasila SD*, *IPAS SD*, *Bahasa Inggris SD*, *PJOK SD*, *Seni Budaya SD*, *Fiqih SD*, dan *Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD*.
+   * Total 27 mata pelajaran SDIT dengan 108 bab (4 bab per mapel: Bab 1–2 Semester 1 Ganjil, Bab 3–4 Semester 2 Genap), ditambah mapel umum *Pendidikan Pancasila SD* & *PLBJ SD* pada `SeedData.cs`.
+2. **Bank Soal Masif 20 Soal per Bab (2.160 Soal):**
    * Format berbobot tinggi: tepat **18 Pilihan Ganda (100 poin)** dan **2 Esai (150 poin)** per bab.
-   * Total soal: $24 \text{ mapel} \times 4 \text{ bab} \times 20 \text{ soal} = 1.920 \text{ soal}$.
-   * Tersimpan idempoten di `src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv` dan `BankSoal/bank_soal_sdit_darul_hikmah_1920_soal_20_per_bab.csv`.
+   * Total soal: $27 \text{ mapel} \times 4 \text{ bab} \times 20 \text{ soal} = 2.160 \text{ soal}$.
+   * Tersimpan idempoten di `src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv`, `BankSoal/bank_soal_sdit_darul_hikmah_2160_soal_20_per_bab.csv`, dan paket khusus `BankSoal/bank_soal_pancasila_dan_plbj_480_soal.csv`.
 3. **Filter Kelas & Pembagian Visual Semester (Klien ES5):**
    * Filter dropdown kelas (`1–6` dan `*` untuk Semua Kelas).
    * Filter deduplikasi di server: saat kelas dipilih (misal Kelas 1), mapel umum tanpa tingkat otomatis disembunyikan agar tidak muncul duplikat.
@@ -211,7 +211,7 @@
    * Ekspor method `QuizMenu.selectSubjectAndSemester` dan `QuizMenu.setSemesterView` yang ramah iPad 1 Safari iOS 5.1.1.
 
 ### Checklist Selesai Fase 8
-- [x] 1.920 soal terverifikasi lengkap (18 PG + 2 ESAI per bab) dan ter-seed ke dalam database.
+- [x] 2.160 soal terverifikasi lengkap (18 PG + 2 ESAI per bab) dan ter-seed ke dalam database.
 - [x] UI menu mata pelajaran memisahkan Semester Ganjil dan Genap dengan rapi.
 - [x] Filter kelas dropdown berfungsi mulus tanpa duplikasi nama mapel.
-- [x] 53/53 pengujian unit test dan integrasi lolos (Passed).
+- [x] 54/54 pengujian unit test dan integrasi lolos (Passed).

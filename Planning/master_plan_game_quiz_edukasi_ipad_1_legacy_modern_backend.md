@@ -416,7 +416,7 @@ Agar guru atau admin dapat menyiapkan bank soal secara offline di **Microsoft Ex
    * Membangun antarmuka admin modern untuk pengelolaan jenjang, mata pelajaran (termasuk `essay_mode`), semester & bab (`early_mid`/`mid_late`), bank soal, pratinjau gambar, wizard import CSV/Excel (unduh template, unggah, preview validasi baris, konfirmasi simpan), export bank soal, manajemen data siswa terdaftar (sekolah, kelas, wali kelas, sisa nyawa), serta rekap bintang & Hall of Fame.
 5. **Tahap 5 — Deployment & Reverse Proxy:**
    * Menjalankan aplikasi sebagai service `systemd` pada server Linux ARM64 dan mengonfigurasi Nginx pada rute HTTP agar dapat langsung diakses oleh Safari iPad 1 maupun perangkat modern tanpa kendala SSL.
-6. **Tahap 6 — Kustomisasi SDIT Darul Hikmah & Bank Soal Masif (1.920 Soal):**
-   * Penyesuaian kurikulum khusus SDIT Darul Hikmah (Kelas 1–3, 8 mata pelajaran per jenjang: Matematika SD, Bahasa Indonesia SD, Pendidikan Pancasila SD, IPAS SD, Bahasa Inggris SD, PJOK SD, Seni Budaya SD, Fiqih SD).
-   * Total 24 mata pelajaran, 96 bab, dengan 20 soal per bab (18 Pilihan Ganda + 2 Esai) menghasilkan 1.920 butir soal lengkap di `BankSoal/bank_soal_sdit_darul_hikmah_1920_soal_20_per_bab.csv`.
+6. **Tahap 6 — Kustomisasi SDIT Darul Hikmah & Bank Soal Masif (2.160 Soal):**
+   * Penyesuaian kurikulum khusus SDIT Darul Hikmah (Kelas 1–3, 9 mata pelajaran per jenjang: Matematika SD, Bahasa Indonesia SD, Pendidikan Pancasila SD, IPAS SD, Bahasa Inggris SD, PJOK SD, Seni Budaya SD, Fiqih SD, dan Pendidikan Lingkungan dan Budaya Jakarta / PLBJ SD).
+   * Total 27 mata pelajaran, 108 bab, dengan 20 soal per bab (18 Pilihan Ganda + 2 Esai) menghasilkan 2.160 butir soal lengkap di `BankSoal/bank_soal_sdit_darul_hikmah_2160_soal_20_per_bab.csv` serta paket khusus `BankSoal/bank_soal_pancasila_dan_plbj_480_soal.csv`.
    * Integrasi pembagian visual Semester 1 (Ganjil) & Semester 2 (Genap) serta filter dropdown kelas responsif di antarmuka iPad 1.

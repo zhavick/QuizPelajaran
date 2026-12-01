@@ -132,6 +132,66 @@ MC|Ucapan salam lengkap yang diajarkan dalam Islam adalah...|Selamat pagi|Halo t
 TF|Zakat fitrah di Indonesia umumnya dibayarkan dengan makanan pokok berupa beras.|Benar|Beras adalah makanan pokok di Indonesia
 ES|Apa ucapan yang dibaca seorang muslim sebelum memulai suatu kebaikan?|bismillah;bismillahirrahmanirrahim|Bismillah / Bismillahirrahmanirrahim
 
+# SD|Pendidikan Pancasila SD|standard
+## 1|early_mid|1|Bab 1: Simbol dan Nilai-Nilai Pancasila
+MC|Dasar negara Republik Indonesia adalah...|Pancasila|UUD 1945|Bhinneka Tunggal Ika|Garuda|A|Pancasila adalah dasar negara Republik Indonesia
+MC|Simbol sila keempat Pancasila adalah...|Bintang|Kepala Banteng|Pohon Beringin|Rantai|B|Sila keempat dilambangkan dengan Kepala Banteng
+MC|Mengutamakan musyawarah untuk mencapai mufakat merupakan pengamalan sila ke-...|1|2|4|5|C|Musyawarah mufakat adalah nilai sila keempat
+MC|Padi dan kapas pada sila kelima melambangkan kebutuhan...|Pangan dan tempat tinggal|Kendaraan dan pakaian|Pendidikan dan hiburan|Pangan dan sandang|D|Padi melambangkan pangan dan kapas melambangkan sandang
+TF|Semboyan negara Indonesia adalah Bhinneka Tunggal Ika.|Benar|Artinya berbeda-beda tetapi tetap satu jua
+ES|Apa simbol dari sila ketiga Pancasila yang berbunyi Persatuan Indonesia?|pohon beringin;beringin|Pohon Beringin
+## 1|mid_late|2|Bab 2: Hak, Kewajiban, dan Norma
+MC|Segala sesuatu yang harus kita kerjakan dengan tanggung jawab disebut...|Kewajiban|Hak|Hadiah|Imbalan|A|Kewajiban adalah sesuatu yang harus dilaksanakan
+MC|Mendapatkan pengajaran dan bimbingan dari guru di sekolah adalah...|Kewajiban siswa|Hak siswa|Hukuman siswa|Tugas piket|B|Siswa berhak memperoleh ilmu dan bimbingan guru
+MC|Norma yang bersumber dari hati nurani manusia disebut norma...|Hukum|Kesopanan|Kesusilaan|Adat|C|Norma kesusilaan berasal dari suara hati nurani
+MC|Pelaksanaan hak dan kewajiban dalam kehidupan bermasyarakat harus berjalan...|Mendahulukan hak saja|Mengabaikan aturan|Sesuka hati|Seimbang|D|Kewajiban dan hak harus dijalankan secara seimbang
+TF|Datang ke sekolah tepat waktu termasuk kewajiban siswa dalam menaati tata tertib.|Benar|Kedisiplinan adalah bagian dari kewajiban siswa
+ES|Apa yang harus didahulukan sebelum menuntut hak kita?|kewajiban|Kewajiban
+## 2|early_mid|3|Bab 3: Keberagaman Budaya Nusantara
+MC|Rumah adat tradisional khas suku Minangkabau di Sumatera Barat adalah...|Rumah Gadang|Rumah Joglo|Rumah Honai|Rumah Kebaya|A|Rumah Gadang beratap melengkung runcing khas Minangkabau
+MC|Alat musik tradisional dari bambu asal Jawa Barat yang dimainkan dengan digoyangkan adalah...|Sasando|Angklung|Gamelan|Kolintang|B|Angklung adalah warisan budaya dunia dari Jawa Barat
+MC|Bahasa pemersatu seluruh suku bangsa di Indonesia adalah...|Bahasa daerah|Bahasa asing|Bahasa Indonesia|Bahasa isyarat|C|Bahasa Indonesia ditetapkan sebagai bahasa persatuan
+MC|Sikap yang tepat terhadap keberagaman suku, bahasa, dan budaya teman di sekolah adalah...|Mengejek perbedaan|Memilih satu suku saja|Merasa paling hebat|Saling menghormati dan rukun|D|Toleransi dan saling menghormati memperkuat persatuan
+TF|Kain batik Indonesia telah diakui UNESCO sebagai warisan budaya takbenda dunia.|Benar|Hari Batik Nasional diperingati setiap 2 Oktober
+ES|Apa arti dari semboyan Bhinneka Tunggal Ika?|berbeda-beda tetapi tetap satu jua;berbeda tetapi tetap satu|Berbeda-beda tetapi tetap satu jua
+## 2|mid_late|4|Bab 4: Persatuan, Gotong Royong, dan NKRI
+MC|Peristiwa ikrar persatuan pemuda Indonesia pada 28 Oktober 1928 disebut...|Sumpah Pemuda|Proklamasi|Hari Pahlawan|Hari Kartini|A|Sumpah Pemuda mengikrarkan satu nusa, satu bangsa, satu bahasa
+MC|Kegiatan bekerja bersama-sama secara sukarela demi kepentingan bersama disebut...|Persaingan|Gotong royong|Individualisme|Kompetisi|B|Gotong royong adalah ciri khas persatuan bangsa Indonesia
+MC|Hari Lahir Pancasila diperingati setiap tanggal...|17 Agustus|28 Oktober|1 Juni|10 November|C|1 Juni diperingati sebagai Hari Lahir Pancasila
+MC|Menjaga keutuhan Negara Kesatuan Republik Indonesia (NKRI) merupakan tanggung jawab...|Presiden saja|TNI dan Polri saja|Guru saja|Seluruh warga negara Indonesia|D|Semua warga negara berkewajiban menjaga keutuhan NKRI
+TF|Kerja bakti membersihkan lingkungan sekolah dapat mempererat persatuan.|Benar|Kerja sama menumbuhkan kerukunan
+ES|Setiap tanggal berapakah Hari Kemerdekaan Republik Indonesia diperingati?|17 agustus;17 agustus 1945|17 Agustus
+
+# SD|Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD|standard
+## 1|early_mid|1|Bab 1: Kesenian, Lagu, dan Permainan Betawi
+MC|Boneka raksasa yang menjadi ikon budaya khas Betawi Jakarta adalah...|Ondel-Ondel|Wayang Golek|Reog|Barong|A|Ondel-Ondel adalah boneka raksasa kebanggaan masyarakat Betawi
+MC|Orkes musik tradisional khas Betawi yang memadukan gambang, kromong, dan tehyan adalah...|Angklung|Gambang Kromong|Sasando|Gamelan Bali|B|Gambang Kromong adalah musik tradisional khas Betawi
+MC|Permainan tradisional Betawi melompat satu kaki pada kotak-kotak di tanah disebut...|Congklak|Gasing|Dampu Bulan|Gundu|C|Dampu Bulan (engklek) melatih keseimbangan dan sportivitas
+MC|Tradisi adu pantun dan jurus silat khas Betawi pada acara pernikahan adat disebut...|Lenong|Tanjidor|Marawis|Palang Pintu|D|Palang Pintu memadukan silat, pantun, dan sholawat
+TF|Lagu Kicir-Kicir dan Jali-Jali merupakan lagu daerah khas Betawi.|Benar|Keduanya adalah lagu rakyat Betawi yang populer
+ES|Apa nama boneka raksasa yang menjadi ikon kesenian khas Betawi?|ondel-ondel;ondel ondel|Ondel-Ondel
+## 1|mid_late|2|Bab 2: Kuliner, Rumah Adat, dan Ornamen Betawi
+MC|Makanan khas Betawi yang terbuat dari beras ketan, telur, ebi, dan serundeng kelapa adalah...|Kerak Telor|Pempek|Gudeg|Papeda|A|Kerak Telor adalah kuliner legendaris khas Betawi
+MC|Minuman tradisional rempah halal khas Betawi tanpa alkohol yang berwarna merah dari kayu secang adalah...|Es Dawet|Bir Pletok|Wedang Uwuh|Bandrek|B|Bir Pletok adalah minuman herbal halal penyehat badan khas Betawi
+MC|Nama rumah adat tradisional masyarakat Betawi adalah...|Rumah Joglo|Rumah Gadang|Rumah Kebaya|Rumah Honai|C|Rumah Kebaya (Bapang) adalah rumah adat tradisional Betawi
+MC|Ornamen ukiran kayu berbentuk segitiga berjajar di tepi atap Rumah Kebaya disebut...|Ukiran Naga|Kembang Kelapa|Pintu Gebyok|Gigi Balang|D|Gigi Balang melambangkan jujur, rajin, ulet, dan sabar
+TF|Bir Pletok khas Betawi halal diminum karena terbuat dari rempah alami tanpa alkohol.|Benar|Bir Pletok terbuat dari jahe, kayu secang, serai, dan kapulaga
+ES|Apa nama minuman rempah halal khas Betawi yang terbuat dari jahe dan kayu secang?|bir pletok|Bir Pletok
+## 2|early_mid|3|Bab 3: Sejarah, Ikon, dan Wisata Budaya Jakarta
+MC|Hari Ulang Tahun (HUT) Kota Jakarta diperingati setiap tanggal...|22 Juni|17 Agustus|10 November|1 Juni|A|22 Juni 1527 diperingati sebagai hari lahir Kota Jakarta (Jayakarta)
+MC|Panglima Islam yang menamai pelabuhan Sunda Kelapa menjadi Jayakarta adalah...|Gajah Mada|Fatahillah|Diponegoro|Sudirman|B|Fatahillah membebaskan Sunda Kelapa dan menamainya Jayakarta
+MC|Maskot flora dan fauna resmi Provinsi DKI Jakarta adalah...|Apel dan Cenderawasih|Durian dan Harimau|Salak Condet dan Elang Bondol|Melati dan Komodo|C|Salak Condet dan Elang Bondol adalah maskot resmi DKI Jakarta
+MC|Perkampungan pelestarian budaya asli Betawi yang terletak di Jakarta Selatan adalah...|Kota Tua|Ancol|Ragunan|Setu Babakan|D|Setu Babakan di Jagakarsa melestarikan adat dan kuliner Betawi
+TF|Monumen Nasional (Monas) dan Masjid Istiqlal merupakan ikon penting di pusat Kota Jakarta.|Benar|Keduanya berada di kawasan pusat Kota Jakarta
+ES|Setiap tanggal berapakah Hari Ulang Tahun Kota Jakarta diperingati?|22 juni|22 Juni
+## 2|mid_late|4|Bab 4: Pelestarian Lingkungan dan Transportasi Jakarta
+MC|Angkutan bus cepat berjalur khusus di DKI Jakarta disebut...|TransJakarta|Andong|Becak|Perahu Klotok|A|TransJakarta adalah layanan bus rapid transit andalan Jakarta
+MC|Lubang vertikal di tanah berisi sampah organik untuk mempercepat resapan air hujan disebut...|Selokan|Biopori|Kolam|Parit|B|Lubang resapan biopori membantu mencegah banjir dan menyuburkan tanah
+MC|Sistem integrasi pembayaran transportasi umum di DKI Jakarta dikenal dengan nama...|Kartu Pos|Tiket Bioskop|JakLingko|Kupon Belanja|C|JakLingko mengintegrasikan TransJakarta, Mikrotrans, MRT, dan LRT
+MC|Prinsip pengelolaan sampah ramah lingkungan 3R terdiri atas...|Run, Read, Rest|Rebut, Rusak, Rombak|Rapi, Ramah, Ringkas|Reduce, Reuse, Recycle|D|Reduce (kurangi), Reuse (gunakan kembali), Recycle (daur ulang)
+TF|Saat naik MRT atau TransJakarta, kita wajib mendahulukan penumpang yang turun terlebih dahulu.|Benar|Mendahulukan penumpang turun menjaga ketertiban dan keselamatan
+ES|Apa nama sungai besar yang membelah Kota Jakarta dari selatan hingga Teluk Jakarta?|ciliwung;sungai ciliwung|Sungai Ciliwung
+
 # SMP|Matematika SMP|math_plain
 ## 1|early_mid|1|Bab 1: Bilangan Bulat
 MC|Hasil dari -8 + 15 adalah...|7|-7|23|-23|A|-8 + 15 = 7
