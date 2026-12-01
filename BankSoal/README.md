@@ -51,7 +51,7 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
 | 13 | `kunci_jawaban` | **Ya** | • PG: `A`, `B`, `C`, atau `D`<br>• BS: `Benar` atau `Salah`<br>• ESAI: Kunci kata/frasa, gunakan pemisah pipe (`\|`) untuk alternatif jawaban (contoh: `syahadat\|dua kalimah syahadat`). |
 | 14 | `pembahasan` | Tidak | Penjelasan jawaban yang muncul saat evaluasi belajar. |
 | 15 | `poin` | **Ya** | Bobot nilai per soal (standar: 100 untuk PG/BS, 150 untuk ESAI). |
-| 16 | `gambar` | Tidak | Nama file gambar jika soal berupa tebak gambar (opsional). |
+| 16 | `gambar` | Tidak | Path gambar bawaan (`/quiz/img/nama_file.jpg`), path upload (`/uploads/...`), URL `http(s)://`, atau nama file gambar dalam paket `.zip` (opsional). |
 
 ---
 

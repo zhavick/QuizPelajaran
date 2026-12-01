@@ -326,6 +326,7 @@ public sealed class ImportExportService
                     finalImageUrl = imageService.OptimizeAndSaveBytes(imgBytes, row.ImageRef).ImageUrl;
                 }
                 else if (row.ImageRef.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase) ||
+                         row.ImageRef.StartsWith("/quiz/img/", StringComparison.OrdinalIgnoreCase) ||
                          row.ImageRef.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                          row.ImageRef.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
@@ -369,6 +370,18 @@ public sealed class ImportExportService
 
             if (duplicatePolicy == "skip" && row.IsDuplicate)
             {
+                if (!string.IsNullOrWhiteSpace(finalImageUrl))
+                {
+                    conn.Exec(
+                        """
+                        UPDATE questions
+                        SET image_url=@finalImageUrl
+                        WHERE chapter_id=@chapterId
+                          AND LOWER(TRIM(question_text))=LOWER(TRIM(@questionText))
+                          AND (image_url IS NULL OR TRIM(image_url)='')
+                        """,
+                        new { finalImageUrl, chapterId, questionText = row.QuestionText }, tx);
+                }
                 skipped++;
                 continue;
             }
@@ -714,6 +727,7 @@ public sealed class ImportExportService
         {
             row.ImageRef = img;
             var isUrlOrUpload = img.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase) ||
+                                img.StartsWith("/quiz/img/", StringComparison.OrdinalIgnoreCase) ||
                                 img.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                                 img.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
             if (!isUrlOrUpload && !zipImages.ContainsKey(img))

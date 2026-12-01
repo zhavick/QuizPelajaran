@@ -169,6 +169,30 @@ public class Phase4AdminImportImageTests : IDisposable
         var commit2 = _ie.CommitPreview(preview2.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Equal(0, commit2.Inserted);
         Assert.Equal(2160, commit2.Skipped);
+
+        // Pastikan SEMUA mata pelajaran di database memiliki soal bergambar dan seluruh file /quiz/img/*.jpg ada di disk
+        var wwwrootDir = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "QuizApp.Api", "wwwroot"));
+        using var conn = _db.Open();
+        var missingImgSubjects = conn.Query(
+            """
+            SELECT s.name
+            FROM subjects s
+            WHERE (SELECT COUNT(1) FROM questions q WHERE q.subject_id = s.id AND q.image_url LIKE '/quiz/img/%') < 2
+            """).Select(r => r.S("name")).ToList();
+        Assert.True(missingImgSubjects.Count == 0,
+            "Semua mapel harus memiliki minimal 2 soal bergambar. Kurang pada: " + string.Join(", ", missingImgSubjects));
+
+        var distinctImgs = conn.Query(
+            "SELECT DISTINCT image_url FROM questions WHERE image_url LIKE '/quiz/img/%'")
+            .Select(r => r.S("image_url")).ToList();
+        Assert.True(distinctImgs.Count >= 15, $"Minimal 15 gambar unik, aktual: {distinctImgs.Count}");
+        foreach (var relUrl in distinctImgs)
+        {
+            var fullPath = Path.Combine(wwwrootDir, relUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            Assert.True(File.Exists(fullPath), $"File gambar tidak ditemukan di disk: {fullPath}");
+            Assert.EndsWith(".jpg", fullPath, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]

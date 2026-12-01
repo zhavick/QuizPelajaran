@@ -106,14 +106,36 @@ public static class DatabaseSeeder
         var parts = line.Split('|');
         if (parts.Length < 4) return;
 
+        string? imageUrl = null;
+        if (parts[^1].Trim().StartsWith("IMG:", StringComparison.OrdinalIgnoreCase))
+        {
+            imageUrl = parts[^1].Trim().Substring(4).Trim();
+            parts = parts[..^1];
+        }
+
         var tag = parts[0].Trim().ToUpperInvariant();
         var questionText = parts[1].Trim();
 
-        // Cek idempotensi berdasarkan chapter_id + question_text
+        // Cek idempotensi berdasarkan chapter_id + question_text (dan backfill image_url jika sebelumnya kosong)
         var exists = conn.Scalar<long>(
             "SELECT COUNT(1) FROM questions WHERE chapter_id=@chapterId AND question_text=@questionText",
             new { chapterId, questionText }, tx);
-        if (exists > 0) return;
+        if (exists > 0)
+        {
+            if (!string.IsNullOrWhiteSpace(imageUrl))
+            {
+                conn.Exec(
+                    """
+                    UPDATE questions
+                    SET image_url=@imageUrl
+                    WHERE chapter_id=@chapterId
+                      AND question_text=@questionText
+                      AND (image_url IS NULL OR TRIM(image_url)='')
+                    """,
+                    new { imageUrl, chapterId, questionText }, tx);
+            }
+            return;
+        }
 
         string type;
         string? optionsJson;
@@ -160,8 +182,8 @@ public static class DatabaseSeeder
         conn.Exec(
             """
             INSERT INTO questions (subject_id, chapter_id, type, question_text, image_url, options_json, answer_key, sample_answer, points)
-            VALUES (@subjectId, @chapterId, @type, @questionText, NULL, @optionsJson, @answerKey, @sampleAnswer, @points)
+            VALUES (@subjectId, @chapterId, @type, @questionText, @imageUrl, @optionsJson, @answerKey, @sampleAnswer, @points)
             """,
-            new { subjectId, chapterId, type, questionText, optionsJson, answerKey, sampleAnswer, points }, tx);
+            new { subjectId, chapterId, type, questionText, imageUrl, optionsJson, answerKey, sampleAnswer, points }, tx);
     }
 }

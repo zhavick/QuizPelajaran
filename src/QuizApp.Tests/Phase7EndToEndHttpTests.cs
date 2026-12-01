@@ -180,6 +180,16 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         var questions = playJson.GetProperty("questions").EnumerateArray().ToList();
         Assert.NotEmpty(questions);
 
+        // Pastikan soal bergambar mengembalikan imageUrl dan dapat diakses HTTP 200 image/jpeg (kompatibel iPad 1)
+        var imgQuestion = questions.FirstOrDefault(q =>
+            q.TryGetProperty("imageUrl", out var iu) && iu.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(iu.GetString()));
+        Assert.Equal(JsonValueKind.Object, imgQuestion.ValueKind);
+        var imgUrl = imgQuestion.GetProperty("imageUrl").GetString()!;
+        Assert.StartsWith("/quiz/img/", imgUrl);
+        var imgHttpRes = await _http.GetAsync(imgUrl);
+        Assert.Equal(HttpStatusCode.OK, imgHttpRes.StatusCode);
+        Assert.Equal("image/jpeg", imgHttpRes.Content.Headers.ContentType?.MediaType);
+
         // 9. Jawab soal Esai Matematika tanpa notasi ("0,5") -> harus diterima benar!
         var essayQ = questions.First(q => q.GetProperty("type").GetString() == "essay");
         var essayAnsRes = await _http.PostAsJsonAsync("/quiz/api/play/answer", new

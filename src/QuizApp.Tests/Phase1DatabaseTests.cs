@@ -87,6 +87,19 @@ public class Phase1DatabaseTests : IDisposable
         Assert.Equal(
             new[] { (1, "early_mid"), (1, "mid_late"), (2, "early_mid"), (2, "mid_late") },
             periods);
+
+        // Verifikasi SEMUA mata pelajaran pada SeedData memiliki contoh soal bergambar (.jpg lokal /quiz/img/)
+        var subjectsWithoutImages = conn.Query(
+            """
+            SELECT s.name
+            FROM subjects s
+            WHERE NOT EXISTS (
+                SELECT 1 FROM questions q
+                WHERE q.subject_id = s.id AND q.image_url IS NOT NULL AND TRIM(q.image_url) <> ''
+            )
+            """).Select(r => r.S("name")).ToList();
+        Assert.True(subjectsWithoutImages.Count == 0,
+            "Semua mapel seed harus memiliki contoh soal bergambar. Kosong pada: " + string.Join(", ", subjectsWithoutImages));
     }
 
     private long CountQuestions()

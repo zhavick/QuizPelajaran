@@ -81,7 +81,7 @@ Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
 | 9 | **Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
 | **TOTAL** | **9 Mata Pelajaran Utama** | **Kelas 1–3** | **108 Bab** | **2.160 Soal** | **18 PG + 2 Esai per Bab** |
 
-> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv) dan tersedia master cadangannya di folder root [BankSoal/](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/BankSoal/).
+> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv) dan tersedia master cadangannya di folder root [BankSoal/](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/BankSoal/). Seluruh **39 mata pelajaran** (SD Kelas 1–3, SD Umum, SMP, dan SMA) juga telah dilengkapi **contoh soal bergambar** (`.jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1.
 
 ---
 
