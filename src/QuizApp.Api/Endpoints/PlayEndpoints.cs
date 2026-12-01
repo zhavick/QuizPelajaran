@@ -346,6 +346,7 @@ public static class PlayEndpoints
         var nowStr = LifeService.Format(now);
         bool isNewBest;
         LifeStatus lives;
+        object? nextChapter = null;
 
         using (var conn = db.Open())
         using (var tx = conn.BeginTransaction())
@@ -398,12 +399,73 @@ public static class PlayEndpoints
 
             tx.Commit();
             lives = LifeService.Get(conn, userId, now);
+
+            // Cari sesi/bab berikutnya pada mata pelajaran yang sama yang belum selesai / belum ditempuh
+            var subjectChapters = conn.Query(
+                """
+                SELECT
+                    ch.id,
+                    ch.semester,
+                    ch.semester_period,
+                    ch.chapter_number,
+                    ch.title,
+                    COALESCE(up.is_completed, 0) AS is_completed
+                FROM chapters ch
+                LEFT JOIN user_progress up ON up.chapter_id = ch.id AND up.user_id = @userId
+                WHERE ch.subject_id = @subjectId
+                  AND ch.is_active = 1
+                  AND EXISTS (SELECT 1 FROM questions q WHERE q.chapter_id = ch.id)
+                ORDER BY ch.semester ASC, ch.chapter_number ASC, ch.id ASC
+                """,
+                new { userId, subjectId = session.SubjectId });
+
+            var currIdx = subjectChapters.FindIndex(r => r.L("id") == session.ChapterId);
+            Dictionary<string, object?>? nextRow = null;
+
+            if (currIdx >= 0)
+            {
+                for (var i = currIdx + 1; i < subjectChapters.Count; i++)
+                {
+                    if (subjectChapters[i].I("is_completed") == 0)
+                    {
+                        nextRow = subjectChapters[i];
+                        break;
+                    }
+                }
+            }
+
+            if (nextRow == null)
+            {
+                for (var i = 0; i < subjectChapters.Count; i++)
+                {
+                    if (subjectChapters[i].L("id") != session.ChapterId && subjectChapters[i].I("is_completed") == 0)
+                    {
+                        nextRow = subjectChapters[i];
+                        break;
+                    }
+                }
+            }
+
+            if (nextRow != null)
+            {
+                nextChapter = new
+                {
+                    subjectId = session.SubjectId,
+                    chapterId = nextRow.L("id"),
+                    semester = nextRow.I("semester"),
+                    semesterPeriod = nextRow.S("semester_period"),
+                    chapterNumber = nextRow.I("chapter_number"),
+                    title = nextRow.S("title")
+                };
+            }
         }
 
         sessions.Remove(session.SessionId);
 
         return Results.Ok(new
         {
+            subjectId = session.SubjectId,
+            chapterId = session.ChapterId,
             subjectName = session.SubjectName,
             chapterTitle = session.ChapterTitle,
             totalScore,
@@ -415,7 +477,8 @@ public static class PlayEndpoints
             correctTotal,
             totalQuestions,
             isNewBest,
-            lives
+            lives,
+            nextChapter
         });
     }
 

@@ -795,6 +795,14 @@ body.theme-sma .question-card {
 .stat-label { font-size: 13px; font-weight: bold; }
 .stat-value { font-size: 26px; font-weight: bold; margin-top: 4px; }
 
+.result-next-wrap {
+  margin-bottom: 12px;
+}
+
+.result-actions .btn {
+  margin: 4px;
+}
+
 .hof-header { margin-bottom: 12px; }
 .hof-header-left { float: left; width: 72%; }
 .hof-header-left h2 { margin: 0 0 4px 0; color: #B45309; }

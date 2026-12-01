@@ -193,12 +193,52 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.True(essayAnsJson.GetProperty("isCorrect").GetBoolean());
         Assert.True(essayAnsJson.GetProperty("pointsEarned").GetInt32() > 0);
 
-        // 10. Selesaikan Kuis -> peroleh Bintang & Skor, lalu cek Hall of Fame
+        // 10. Selesaikan Kuis -> peroleh Bintang & Skor, lalu cek Hall of Fame & tombol lanjut sesi berikutnya
         var finRes = await _http.PostAsJsonAsync("/quiz/api/play/finish", new { sessionId });
         Assert.Equal(HttpStatusCode.OK, finRes.StatusCode);
         var finJson = await finRes.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(finJson.GetProperty("starsEarned").GetInt32() >= 1);
         Assert.True(finJson.GetProperty("totalScore").GetInt32() > 0);
+
+        // Karena Bab 4 pada Matematika SD belum ditempuh, nextChapter harus menunjuk ke Bab 4 pada mapel yang sama
+        var next1 = finJson.GetProperty("nextChapter");
+        Assert.Equal(JsonValueKind.Object, next1.ValueKind);
+        Assert.Equal(mathSdId, next1.GetProperty("subjectId").GetInt64());
+        Assert.Equal(4, next1.GetProperty("chapterNumber").GetInt32());
+
+        // Lanjutkan menuntaskan seluruh bab tersisa di Matematika SD (Bab 4, Bab 1, Bab 2) melalui nextChapter
+        var currentNext = next1;
+        var safetySteps = 0;
+        while (currentNext.ValueKind == JsonValueKind.Object && safetySteps < 10)
+        {
+            safetySteps++;
+            var nextSubId = currentNext.GetProperty("subjectId").GetInt64();
+            var nextChId = currentNext.GetProperty("chapterId").GetInt64();
+            Assert.Equal(mathSdId, nextSubId);
+
+            var nextPlayRes = await _http.GetAsync($"/quiz/api/play?subjectId={nextSubId}&chapterId={nextChId}");
+            Assert.Equal(HttpStatusCode.OK, nextPlayRes.StatusCode);
+            var nextPlayJson = await nextPlayRes.Content.ReadFromJsonAsync<JsonElement>();
+            var nextSessionId = nextPlayJson.GetProperty("sessionId").GetString()!;
+
+            var nextFinRes = await _http.PostAsJsonAsync("/quiz/api/play/finish", new { sessionId = nextSessionId });
+            Assert.Equal(HttpStatusCode.OK, nextFinRes.StatusCode);
+            var nextFinJson = await nextFinRes.Content.ReadFromJsonAsync<JsonElement>();
+            currentNext = nextFinJson.GetProperty("nextChapter");
+        }
+
+        // Total 3 bab tersisa (Bab 4, Bab 1, Bab 2) berhasil ditempuh, dan setelah semua tuntas nextChapter harus null
+        Assert.Equal(3, safetySteps);
+        Assert.Equal(JsonValueKind.Null, currentNext.ValueKind);
+
+        // Jika siswa mengulang Bab 3 saat seluruh bab Matematika SD sudah selesai, nextChapter tetap null (tombol tidak tampil)
+        var replayRes = await _http.GetAsync($"/quiz/api/play?subjectId={mathSdId}&chapterId={bab3Id}");
+        Assert.Equal(HttpStatusCode.OK, replayRes.StatusCode);
+        var replaySessionId = (await replayRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sessionId").GetString()!;
+        var replayFinRes = await _http.PostAsJsonAsync("/quiz/api/play/finish", new { sessionId = replaySessionId });
+        Assert.Equal(HttpStatusCode.OK, replayFinRes.StatusCode);
+        var replayFinJson = await replayFinRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, replayFinJson.GetProperty("nextChapter").ValueKind);
 
         var hofJson = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/hall-of-fame?scope=level");
         Assert.Equal(1, hofJson.GetProperty("myRank").GetInt32());

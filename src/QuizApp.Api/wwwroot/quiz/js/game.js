@@ -7,9 +7,11 @@ var QuizGame = (function () {
   var _index = 0;
   var _locked = false;
   var _blinkTimer = null;
+  var _nextChapter = null;
 
   function start(subjectId, chapterId) {
     QuizApp.hideAlert();
+    _nextChapter = null;
     QuizApi.request('GET', '/quiz/api/play?subjectId=' + subjectId + '&chapterId=' + chapterId, null, function (err, data) {
       if (err) {
         if (err.data && err.data.lives) QuizMenu.renderLives(err.data.lives);
@@ -286,8 +288,34 @@ var QuizGame = (function () {
             : 'Tetap semangat! Coba ulangi lagi untuk meraih Bintang pertamamu!'));
       QuizApi.byId('result-subtitle').innerHTML = sub + (data.isNewBest ? ' &#127775; (Rekor Baru!)' : '');
 
+      var nextWrap = QuizApi.byId('result-next-wrap');
+      var nextBtn = QuizApi.byId('btn-next-session');
+      if (data.nextChapter && data.nextChapter.subjectId && data.nextChapter.chapterId) {
+        _nextChapter = data.nextChapter;
+        if (nextBtn) {
+          var semLabel = data.nextChapter.semester ? (' (Sem ' + data.nextChapter.semester + ')') : '';
+          nextBtn.innerHTML = '&#9654; Lanjut Sesi Berikutnya: ' + QuizApi.escapeHtml(data.nextChapter.title) + semLabel;
+        }
+        if (nextWrap) {
+          nextWrap.className = 'result-next-wrap';
+        }
+      } else {
+        _nextChapter = null;
+        if (nextWrap) {
+          nextWrap.className = 'result-next-wrap hidden';
+        }
+      }
+
       QuizApp.showView('view-result');
     });
+  }
+
+  function startNextSession() {
+    if (!_nextChapter || !_nextChapter.subjectId || !_nextChapter.chapterId) {
+      QuizApp.showMenu();
+      return;
+    }
+    start(_nextChapter.subjectId, _nextChapter.chapterId);
   }
 
   function confirmExit() {
@@ -302,6 +330,7 @@ var QuizGame = (function () {
     pickOption: pickOption,
     submitEssay: submitEssay,
     nextQuestion: nextQuestion,
+    startNextSession: startNextSession,
     confirmExit: confirmExit
   };
 })();

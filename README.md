@@ -1,7 +1,7 @@
 # 🌟 QuizPelajaran — Platform Game Kuis Edukasi Multi-Jenjang & Multi-Semester
 
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/)
-[![Tests](https://img.shields.io/badge/Tests-54%20Passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-55%20Passed-brightgreen.svg)]()
 [![Target Client](https://img.shields.io/badge/Client-Apple%20iPad%201%20(iOS%205.1.1)%20%2B%20Modern%20Web-orange.svg)]()
 [![Database](https://img.shields.io/badge/Database-SQLite%20(WAL%20Mode)-lightgrey.svg)]()
 [![Customized for](https://img.shields.io/badge/School-SDIT%20Darul%20Hikmah-emerald.svg)]()
@@ -147,7 +147,7 @@ Fitur Dashboard Admin:
    ```bash
    dotnet test ./src/QuizApp.sln
    ```
-   *(Seluruh 54 pengujian harus berstatus `Passed`)*
+   *(Seluruh 55 pengujian harus berstatus `Passed`)*
 3. **Jalankan Aplikasi Web**:
    ```bash
    cd src/QuizApp.Api
@@ -198,7 +198,7 @@ QuizApp/
 │   │   └── wwwroot/                                           # Aset statis client
 │   │       ├── quiz/                                          # Client game legacy-safe (ES5 & CSS murni)
 │   │       └── quiz/admin/                                    # Dashboard admin modern
-│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (54 tes)
+│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (55 tes)
 │   └── QuizApp.sln
 ├── docker-compose.yml
 ├── Dockerfile

@@ -80,4 +80,17 @@ public class Phase5LegacyClientAuditTests
         Assert.Contains("selectSemester: selectSemester", code);
         Assert.Contains("loadSubjects: loadSubjects", code);
     }
+
+    [Fact]
+    public void QuizGame_ExportsStartNextSession_AndResultButtonExists()
+    {
+        var gameJsPath = Path.Combine(QuizWebRoot, "js", "game.js");
+        var gameCode = File.ReadAllText(gameJsPath);
+        Assert.Contains("startNextSession: startNextSession", gameCode);
+
+        var htmlPath = Path.Combine(QuizWebRoot, "index.html");
+        var html = File.ReadAllText(htmlPath);
+        Assert.Contains("id=\"btn-next-session\"", html);
+        Assert.Contains("onclick=\"QuizGame.startNextSession()\"", html);
+    }
 }
