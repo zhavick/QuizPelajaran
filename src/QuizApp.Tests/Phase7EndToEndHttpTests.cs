@@ -25,7 +25,7 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         _tempDir = Path.Combine(Path.GetTempPath(), $"quizapp_e2e_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
         _port = GetFreePort();
-        _http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{_port}") };
+        _http = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri($"http://127.0.0.1:{_port}") };
     }
 
     public async Task InitializeAsync()
@@ -49,8 +49,8 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
 
         _server = Process.Start(psi) ?? throw new InvalidOperationException("Gagal menjalankan server QuizApp.Api");
 
-        // Tunggu server siap menerima request (maks 10 detik)
-        for (var i = 0; i < 50; i++)
+        // Tunggu server siap menerima request (maks 20 detik untuk cold start + auto-seed 2.720 soal)
+        for (var i = 0; i < 100; i++)
         {
             try
             {
@@ -60,7 +60,7 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
             catch { /* tunggu server boot */ }
             await Task.Delay(200);
         }
-        throw new TimeoutException("Server QuizApp.Api tidak merespons dalam 10 detik.");
+        throw new TimeoutException("Server QuizApp.Api tidak merespons dalam 20 detik.");
     }
 
     public Task DisposeAsync()
@@ -126,10 +126,14 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Equal("SD", subRes.GetProperty("level").GetString());
         var subjectNames = subRes.GetProperty("subjects").EnumerateArray()
             .Select(s => s.GetProperty("name").GetString()!).ToList();
-        // Kelas 1 melihat Matematika, Pendidikan Pancasila, dan PLBJ SD Kelas 1 (duplikat generik disembunyikan agar tidak dobel)
+        // Kelas 1 melihat Matematika, Pendidikan Pancasila, PLBJ, Bahasa Arab, Seni Rupa, Bahasa Inggris, PJOK SD Kelas 1
         Assert.Contains("Matematika SD Kelas 1", subjectNames);
         Assert.Contains("Pendidikan Pancasila SD Kelas 1", subjectNames);
         Assert.Contains("Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD Kelas 1", subjectNames);
+        Assert.Contains("Bahasa Arab SD Kelas 1", subjectNames);
+        Assert.Contains("Seni Rupa SD Kelas 1", subjectNames);
+        Assert.Contains("Bahasa Inggris SD Kelas 1", subjectNames);
+        Assert.Contains("PJOK SD Kelas 1", subjectNames);
         Assert.DoesNotContain("Kimia SMA", subjectNames);
         // Siswa Kelas 1 tidak melihat mapel spesifik Kelas 2 & Kelas 3
         Assert.DoesNotContain(subjectNames, s => s.Contains("Kelas 2") || s.Contains("Kelas 3"));
@@ -142,13 +146,17 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Contains("Matematika SD", allSubjectNames);
         Assert.Contains("Pendidikan Pancasila SD", allSubjectNames);
         Assert.Contains("Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD", allSubjectNames);
+        Assert.Contains("Bahasa Arab SD", allSubjectNames);
+        Assert.Contains("Seni Rupa SD", allSubjectNames);
+        Assert.Contains("Bahasa Inggris SD", allSubjectNames);
+        Assert.Contains("PJOK SD", allSubjectNames);
 
         var mathSdId = allSubRes.GetProperty("subjects").EnumerateArray()
             .First(s => s.GetProperty("name").GetString() == "Matematika SD")
             .GetProperty("id").GetInt64();
 
         // 6. Login Admin untuk ambil ID mapel Kimia SMA lalu pastikan akun SD DITOLAK (403) saat mencoba akses Kimia SMA
-        using var adminHttp = new HttpClient { BaseAddress = _http.BaseAddress };
+        using var adminHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = _http.BaseAddress };
         var adminLogin = await adminHttp.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
         Assert.Equal(HttpStatusCode.OK, adminLogin.StatusCode);
         var adminToken = (await adminLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;

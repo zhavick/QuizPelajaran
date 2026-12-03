@@ -25,13 +25,16 @@ DatabaseSeeder.Seed(db);
 var imageService = new ImageService(uploadsDir);
 var importExportService = new ImportExportService();
 
-// Auto-seed kurikulum SD Kelas 1–3 dari CSV secara idempoten (skip duplikat)
-var sdSeedCsv = Path.Combine(contentRoot, "Data", "seed_sd_kelas_1_3.csv");
-if (File.Exists(sdSeedCsv))
+// Auto-seed kurikulum SD Kelas 1–3 dan paket tambahan 4 mapel dari CSV secara idempoten (skip duplikat)
+foreach (var seedFile in new[] { "seed_sd_kelas_1_3.csv", "seed_sd_tambahan.csv" })
 {
-    using var fs = File.OpenRead(sdSeedCsv);
-    var preview = importExportService.BuildPreview(fs, "seed_sd_kelas_1_3.csv", db);
-    importExportService.CommitPreview(preview.PreviewId, "skip_invalid", "skip", db, imageService);
+    var csvPath = Path.Combine(contentRoot, "Data", seedFile);
+    if (File.Exists(csvPath))
+    {
+        using var fs = File.OpenRead(csvPath);
+        var preview = importExportService.BuildPreview(fs, seedFile, db);
+        importExportService.CommitPreview(preview.PreviewId, "skip_invalid", "skip", db, imageService);
+    }
 }
 
 var tokenService = new TokenService(TokenService.LoadOrCreateKey(keyFullPath));

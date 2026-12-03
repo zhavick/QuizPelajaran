@@ -268,6 +268,10 @@ public sealed class ImportExportService
         using var conn = db.Open();
         using var tx = conn.BeginTransaction();
 
+        var categoryCache = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var subjectCache = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var chapterCache = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var row in session.Rows)
         {
             if (!row.IsValid)
@@ -276,46 +280,60 @@ public sealed class ImportExportService
                 continue;
             }
 
-            // 1. Ensure Category
-            conn.Exec("INSERT OR IGNORE INTO categories (name, sort_order) VALUES (@name, @ord)",
-                new
-                {
-                    name = row.Level,
-                    ord = row.Level == "SD" ? 1 : row.Level == "SMP" ? 2 : 3
-                }, tx);
-            var categoryId = conn.Scalar<long>("SELECT id FROM categories WHERE name=@name", new { name = row.Level }, tx);
+            // 1. Ensure Category (cached dalam transaksi)
+            if (!categoryCache.TryGetValue(row.Level, out var categoryId))
+            {
+                conn.Exec("INSERT OR IGNORE INTO categories (name, sort_order) VALUES (@name, @ord)",
+                    new
+                    {
+                        name = row.Level,
+                        ord = row.Level == "SD" ? 1 : row.Level == "SMP" ? 2 : 3
+                    }, tx);
+                categoryId = conn.Scalar<long>("SELECT id FROM categories WHERE name=@name", new { name = row.Level }, tx);
+                categoryCache[row.Level] = categoryId;
+            }
 
-            // 2. Ensure Subject (auto-set math_plain untuk Matematika)
-            var essayMode = row.SubjectName.Contains("matematika", StringComparison.OrdinalIgnoreCase)
-                ? "math_plain"
-                : "standard";
-            conn.Exec(
-                """
-                INSERT OR IGNORE INTO subjects (category_id, name, essay_mode, pg_count, essay_count, is_active)
-                VALUES (@categoryId, @name, @essayMode, 20, 5, 1)
-                """,
-                new { categoryId, name = row.SubjectName, essayMode }, tx);
-            var subjectId = conn.Scalar<long>(
-                "SELECT id FROM subjects WHERE category_id=@categoryId AND name=@name",
-                new { categoryId, name = row.SubjectName }, tx);
+            // 2. Ensure Subject (auto-set math_plain untuk Matematika, cached)
+            var subKey = $"{categoryId}|{row.SubjectName}";
+            if (!subjectCache.TryGetValue(subKey, out var subjectId))
+            {
+                var essayMode = row.SubjectName.Contains("matematika", StringComparison.OrdinalIgnoreCase)
+                    ? "math_plain"
+                    : "standard";
+                conn.Exec(
+                    """
+                    INSERT OR IGNORE INTO subjects (category_id, name, essay_mode, pg_count, essay_count, is_active)
+                    VALUES (@categoryId, @name, @essayMode, 20, 5, 1)
+                    """,
+                    new { categoryId, name = row.SubjectName, essayMode }, tx);
+                subjectId = conn.Scalar<long>(
+                    "SELECT id FROM subjects WHERE category_id=@categoryId AND name=@name",
+                    new { categoryId, name = row.SubjectName }, tx);
+                subjectCache[subKey] = subjectId;
+            }
 
-            // 3. Ensure Chapter
-            conn.Exec(
-                """
-                INSERT OR IGNORE INTO chapters (subject_id, semester, semester_period, chapter_number, title, is_active)
-                VALUES (@subjectId, @semester, @period, @chapterNumber, @title, 1)
-                """,
-                new
-                {
-                    subjectId,
-                    semester = row.Semester,
-                    period = row.SemesterPeriod,
-                    chapterNumber = row.ChapterNumber,
-                    title = row.ChapterTitle
-                }, tx);
-            var chapterId = conn.Scalar<long>(
-                "SELECT id FROM chapters WHERE subject_id=@subjectId AND semester=@semester AND chapter_number=@chapterNumber",
-                new { subjectId, semester = row.Semester, chapterNumber = row.ChapterNumber }, tx);
+            // 3. Ensure Chapter (cached)
+            var chKey = $"{subjectId}|{row.Semester}|{row.ChapterNumber}";
+            if (!chapterCache.TryGetValue(chKey, out var chapterId))
+            {
+                conn.Exec(
+                    """
+                    INSERT OR IGNORE INTO chapters (subject_id, semester, semester_period, chapter_number, title, is_active)
+                    VALUES (@subjectId, @semester, @period, @chapterNumber, @title, 1)
+                    """,
+                    new
+                    {
+                        subjectId,
+                        semester = row.Semester,
+                        period = row.SemesterPeriod,
+                        chapterNumber = row.ChapterNumber,
+                        title = row.ChapterTitle
+                    }, tx);
+                chapterId = conn.Scalar<long>(
+                    "SELECT id FROM chapters WHERE subject_id=@subjectId AND semester=@semester AND chapter_number=@chapterNumber",
+                    new { subjectId, semester = row.Semester, chapterNumber = row.ChapterNumber }, tx);
+                chapterCache[chKey] = chapterId;
+            }
 
             // 4. Proses gambar jika ada di paket ZIP atau path lokal
             string? finalImageUrl = null;

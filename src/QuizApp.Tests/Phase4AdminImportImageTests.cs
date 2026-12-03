@@ -155,20 +155,20 @@ public class Phase4AdminImportImageTests : IDisposable
         using var fs = File.OpenRead(csvPath);
         var preview = _ie.BuildPreview(fs, "seed_sd_kelas_1_3.csv", _db);
 
-        Assert.Equal(2160, preview.Rows.Count);
+        Assert.Equal(2640, preview.Rows.Count);
         var invalid = preview.Rows.Where(r => !r.IsValid).ToList();
         Assert.True(invalid.Count == 0, string.Join(" | ", invalid.Select(r => $"Baris {r.RowNumber}: {string.Join(", ", r.Errors)}")));
 
         var commit1 = _ie.CommitPreview(preview.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Null(commit1.FailureReason);
-        Assert.Equal(2160, commit1.Inserted);
+        Assert.Equal(2640, commit1.Inserted);
 
         // Pastikan idempoten saat di-import ulang dengan mode skip
         fs.Position = 0;
         var preview2 = _ie.BuildPreview(fs, "seed_sd_kelas_1_3.csv", _db);
         var commit2 = _ie.CommitPreview(preview2.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Equal(0, commit2.Inserted);
-        Assert.Equal(2160, commit2.Skipped);
+        Assert.Equal(2640, commit2.Skipped);
 
         // Pastikan SEMUA mata pelajaran di database memiliki soal bergambar dan seluruh file /quiz/img/*.jpg ada di disk
         var wwwrootDir = Path.GetFullPath(Path.Combine(
@@ -223,5 +223,35 @@ public class Phase4AdminImportImageTests : IDisposable
         Assert.Equal(480, preview.Rows.Count);
         var invalid = preview.Rows.Where(r => !r.IsValid).ToList();
         Assert.True(invalid.Count == 0, string.Join(" | ", invalid.Select(r => $"Baris {r.RowNumber}: {string.Join(", ", r.Errors)}")));
+    }
+
+    [Fact]
+    public void BankSoal_Tambahan4Mapel_All80RowsValidWithExact18Pg2EsaiAndImages()
+    {
+        var csvPath = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "BankSoal", "bank_soal_tambahan_arab_senirupa_inggris_pjok_80_soal.csv"));
+        Assert.True(File.Exists(csvPath), $"File {csvPath} harus ada.");
+
+        using var fs = File.OpenRead(csvPath);
+        var preview = _ie.BuildPreview(fs, "bank_soal_tambahan_arab_senirupa_inggris_pjok_80_soal.csv", _db);
+
+        Assert.Equal(80, preview.Rows.Count);
+        var invalid = preview.Rows.Where(r => !r.IsValid).ToList();
+        Assert.True(invalid.Count == 0, string.Join(" | ", invalid.Select(r => $"Baris {r.RowNumber}: {string.Join(", ", r.Errors)}")));
+
+        var bySubject = preview.Rows.GroupBy(r => r.SubjectName).ToList();
+        Assert.Equal(4, bySubject.Count);
+        foreach (var grp in bySubject)
+        {
+            Assert.Equal(20, grp.Count());
+            Assert.Equal(18, grp.Count(r => r.Type == "multiple_choice"));
+            Assert.Equal(2, grp.Count(r => r.Type == "essay"));
+            var imgCount = grp.Count(r => !string.IsNullOrWhiteSpace(r.ImageRef));
+            Assert.InRange(imgCount, 1, 3);
+        }
+
+        var commit = _ie.CommitPreview(preview.PreviewId, "all_or_nothing", "skip", _db, _imageService);
+        Assert.Null(commit.FailureReason);
+        Assert.Equal(80, commit.Inserted);
     }
 }

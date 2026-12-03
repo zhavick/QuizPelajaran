@@ -1,7 +1,7 @@
 # 🌟 QuizPelajaran — Platform Game Kuis Edukasi Multi-Jenjang & Multi-Semester
 
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/)
-[![Tests](https://img.shields.io/badge/Tests-55%20Passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-56%20Passed-brightgreen.svg)]()
 [![Target Client](https://img.shields.io/badge/Client-Apple%20iPad%201%20(iOS%205.1.1)%20%2B%20Modern%20Web-orange.svg)]()
 [![Database](https://img.shields.io/badge/Database-SQLite%20(WAL%20Mode)-lightgrey.svg)]()
 [![Customized for](https://img.shields.io/badge/School-SDIT%20Darul%20Hikmah-emerald.svg)]()
@@ -27,8 +27,8 @@ Aplikasi ini telah dikhususkan dan disesuaikan untuk kurikulum **SDIT Darul Hikm
 ## 🚀 Fitur Unggulan Sistem
 
 ### 1. Kustomisasi Spesifik SDIT Darul Hikmah
-* Penyediaan mata pelajaran khas sekolah Islam terpadu di DKI Jakarta, meliputi **Fiqih**, **Bahasa Indonesia**, **Matematika**, **Pendidikan Pancasila**, **Pendidikan Lingkungan dan Budaya Jakarta (PLBJ)**, **IPAS**, **Bahasa Inggris**, **PJOK**, dan **Seni Budaya**.
-* Konten soal sarat dengan nilai-nilai adab anak muslim, wawasan kebangsaan Pancasila, pelestarian lingkungan & budaya Betawi Jakarta, serta materi akademik yang selaras.
+* Penyediaan mata pelajaran khas sekolah Islam terpadu di DKI Jakarta, meliputi **Fiqih**, **Bahasa Arab**, **Bahasa Indonesia**, **Matematika**, **Pendidikan Pancasila**, **Pendidikan Lingkungan dan Budaya Jakarta (PLBJ)**, **IPAS**, **Bahasa Inggris**, **PJOK**, **Seni Rupa**, dan **Seni Budaya**.
+* Konten soal sarat dengan nilai-nilai adab anak muslim, kosakata Bahasa Arab dasar, wawasan kebangsaan Pancasila, pelestarian lingkungan & budaya Betawi Jakarta, serta materi akademik yang selaras.
 
 ### 2. Pembagian Batas Semester Ganjil & Genap yang Jelas
 * Setiap mata pelajaran memiliki bab yang terbagi rata:
@@ -79,9 +79,11 @@ Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
 | 7 | **Seni Budaya SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
 | 8 | **Fiqih SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
 | 9 | **Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
-| **TOTAL** | **9 Mata Pelajaran Utama** | **Kelas 1–3** | **108 Bab** | **2.160 Soal** | **18 PG + 2 Esai per Bab** |
+| 10 | **Bahasa Arab SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| 11 | **Seni Rupa SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
+| **TOTAL** | **11 Mata Pelajaran Utama** | **Kelas 1–3** | **132 Bab** | **2.640 Soal** | **18 PG + 2 Esai per Bab** |
 
-> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv) dan tersedia master cadangannya di folder root [BankSoal/](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/BankSoal/). Seluruh **39 mata pelajaran** (SD Kelas 1–3, SD Umum, SMP, dan SMA) juga telah dilengkapi **contoh soal bergambar** (`.jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1.
+> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv) dan paket tambahan SD umum [seed_sd_tambahan.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_tambahan.csv) (**80 soal** untuk Bahasa Arab SD, Seni Rupa SD, Bahasa Inggris SD, dan PJOK SD), serta tersedia master cadangannya di folder root [BankSoal/](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/BankSoal/). Seluruh **49 mata pelajaran** (SD Kelas 1–3, SD Umum, SMP, dan SMA) juga telah dilengkapi **contoh soal bergambar** (`35 gambar .jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1.
 
 ---
 
@@ -147,7 +149,7 @@ Fitur Dashboard Admin:
    ```bash
    dotnet test ./src/QuizApp.sln
    ```
-   *(Seluruh 55 pengujian harus berstatus `Passed`)*
+   *(Seluruh 56 pengujian harus berstatus `Passed`)*
 3. **Jalankan Aplikasi Web**:
    ```bash
    cd src/QuizApp.Api
@@ -179,7 +181,8 @@ Aplikasi akan aktif di port `3388`.
 ```text
 QuizApp/
 ├── BankSoal/                                                  # Master data dan template bank soal
-│   ├── bank_soal_sdit_darul_hikmah_2160_soal_20_per_bab.csv   # Bank soal master 2.160 butir (20/bab)
+│   ├── bank_soal_sdit_darul_hikmah_2640_soal_20_per_bab.csv   # Bank soal master 2.640 butir (20/bab)
+│   ├── bank_soal_tambahan_arab_senirupa_inggris_pjok_80_soal.csv # Paket 80 soal Bahasa Arab, Seni Rupa, Inggris & PJOK
 │   ├── bank_soal_pancasila_dan_plbj_480_soal.csv              # Bank soal khusus Pancasila & PLBJ (480 butir)
 │   ├── bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv        # Bank soal sampel Kelas 1 (160 butir)
 │   ├── template_kosong_bank_soal.csv                          # Template kosong untuk guru
@@ -198,7 +201,7 @@ QuizApp/
 │   │   └── wwwroot/                                           # Aset statis client
 │   │       ├── quiz/                                          # Client game legacy-safe (ES5 & CSS murni)
 │   │       └── quiz/admin/                                    # Dashboard admin modern
-│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (55 tes)
+│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (56 tes)
 │   └── QuizApp.sln
 ├── docker-compose.yml
 ├── Dockerfile

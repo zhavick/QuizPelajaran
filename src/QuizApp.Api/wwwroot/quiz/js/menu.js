@@ -100,6 +100,7 @@ var QuizMenu = (function () {
 
       var semChapters = (semesterNum === 1) ? s.sem1Chapters : s.sem2Chapters;
       if (typeof semChapters === 'undefined' || semChapters === null) semChapters = 2;
+      if (semChapters <= 0) continue;
       var semCompleted = (semesterNum === 1) ? s.sem1Completed : s.sem2Completed;
       if (typeof semCompleted === 'undefined' || semCompleted === null) semCompleted = 0;
       var semStars = (semesterNum === 1) ? s.sem1Stars : s.sem2Stars;
