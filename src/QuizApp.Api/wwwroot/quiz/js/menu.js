@@ -392,17 +392,44 @@ var QuizMenu = (function () {
   var _umumQuestionCount = 30;
   var _umumCountInitialized = false;
 
+  function getTimeLabelForCount(cnt) {
+    if (_umumPolicy) {
+      if (cnt >= 70 && _umumPolicy.timeLabel70) return _umumPolicy.timeLabel70;
+      if (cnt >= 50 && _umumPolicy.timeLabel50) return _umumPolicy.timeLabel50;
+      if (_umumPolicy.timeLabel30) return _umumPolicy.timeLabel30;
+      if (_umumPolicy.timeLabel) return _umumPolicy.timeLabel;
+    }
+    if (cnt >= 70) return '12 menit';
+    if (cnt >= 50) return '8 menit';
+    return '5 menit';
+  }
+
+  function updateUmumPolicyStrip() {
+    var strip = QuizApi.byId('umum-policy-strip');
+    if (strip && _umumPolicy) {
+      var activeTime = getTimeLabelForCount(_umumQuestionCount || 30);
+      strip.innerHTML =
+        '<span class="pill pill-purple">&#128221; Pilihan: 30 / 50 / 70 PG</span>' +
+        '<span class="pill pill-yellow">&#9201; ' + (_umumQuestionCount || 30) + ' Soal: ' + QuizApi.escapeHtml(activeTime) + '</span>' +
+        '<span class="pill pill-green">&#127919; ' + QuizApi.escapeHtml(_umumPolicy.topicModeLabel || '1 Topik Umum') + '</span>' +
+        '<span class="pill pill-orange">&#128188; ' + QuizApi.escapeHtml(_umumPolicy.difficultyLabel) + '</span>';
+    }
+  }
+
   function setUmumQuestionCount(cnt) {
     if (cnt !== 30 && cnt !== 50 && cnt !== 70) cnt = 30;
     _umumQuestionCount = cnt;
     _umumCountInitialized = true;
     var opts = [30, 50, 70];
+    var mults = ['1&times; &#9733;', '2&times; &#9733;', '3&times; &#9733;'];
     for (var i = 0; i < opts.length; i++) {
       var b = QuizApi.byId('btn-qc-' + opts[i]);
       if (b) {
         b.className = (opts[i] === _umumQuestionCount) ? 'qcount-btn qcount-btn-active' : 'qcount-btn';
+        b.innerHTML = opts[i] + ' Soal (' + QuizApi.escapeHtml(getTimeLabelForCount(opts[i])) + ' &bull; ' + mults[i] + ')';
       }
     }
+    updateUmumPolicyStrip();
     renderUmumCategories();
     if (_umumPolicy && _umumPolicy.showTopics && _selectedSubject) {
       selectUmumCategory(_selectedSubject.id);
@@ -479,14 +506,7 @@ var QuizMenu = (function () {
 
   function renderUmumRules(rules) {
     _umumPolicy = (rules && rules.umumPolicy) ? rules.umumPolicy : null;
-    var strip = QuizApi.byId('umum-policy-strip');
-    if (strip && _umumPolicy) {
-      strip.innerHTML =
-        '<span class="pill pill-purple">&#128221; Pilihan: 30 / 50 / 70 PG</span>' +
-        '<span class="pill pill-yellow">&#9201; Waktu: ' + QuizApi.escapeHtml(_umumPolicy.timeLabel) + '</span>' +
-        '<span class="pill pill-green">&#127919; ' + QuizApi.escapeHtml(_umumPolicy.topicModeLabel || '1 Topik Umum') + '</span>' +
-        '<span class="pill pill-orange">&#128188; ' + QuizApi.escapeHtml(_umumPolicy.difficultyLabel) + '</span>';
-    }
+    updateUmumPolicyStrip();
 
     var listEl = QuizApi.byId('umum-rules-list');
     if (!listEl) return;
@@ -521,7 +541,7 @@ var QuizMenu = (function () {
     var showTopics = !!(_umumPolicy && _umumPolicy.showTopics);
     var qCountLabel = _umumQuestionCount || 30;
     var multLabel = (qCountLabel >= 70) ? '3&times; &#9733;' : ((qCountLabel >= 50) ? '2&times; &#9733;' : '1&times; &#9733;');
-    var tLabel = (_umumPolicy && _umumPolicy.timeLabel) ? _umumPolicy.timeLabel : '5 menit';
+    var tLabel = getTimeLabelForCount(qCountLabel);
 
     if (!showTopics) {
       var chSec = QuizApi.byId('umum-chapter-section');

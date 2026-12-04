@@ -539,24 +539,33 @@
     'app_name', 'school_name_default', 'max_lives', 'life_recovery_minutes',
     'default_pg_count', 'default_essay_count', 'default_pg_points', 'default_essay_points',
     'allow_registration', 'maintenance_mode',
-    'umum_show_topics', 'umum_question_count', 'umum_time_limit_seconds', 'umum_difficulty',
+    'umum_show_topics', 'umum_question_count',
+    'umum_time_limit_seconds', 'umum_time_limit_50_seconds', 'umum_time_limit_70_seconds',
+    'umum_difficulty',
     'umum_allow_essay', 'umum_points_per_question', 'umum_shuffle_questions',
     'umum_passing_score_percent', 'umum_deduct_life_on_wrong',
     'umum_advance_threshold_percent', 'umum_expert_threshold_percent'
   ];
 
+  function formatSecondsPreview(sec) {
+    const n = Math.max(0, Number(sec || 0));
+    if (n === 0) return '= Tanpa batas waktu';
+    const m = Math.floor(n / 60);
+    const s = n % 60;
+    return `= ${m} menit ${s} detik`;
+  }
+
   function updateUmumTimePreview() {
-    const el = $('cfg-umum_time_limit_seconds');
-    const out = $('cfg-umum-time-preview');
-    if (!el || !out) return;
-    const sec = Math.max(0, Number(el.value || 0));
-    if (sec === 0) {
-      out.textContent = '= Tanpa batas waktu';
-    } else {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      out.textContent = `= ${m} menit ${s} detik`;
-    }
+    const pairs = [
+      ['cfg-umum_time_limit_seconds', 'cfg-umum-time-preview'],
+      ['cfg-umum_time_limit_50_seconds', 'cfg-umum-time-50-preview'],
+      ['cfg-umum_time_limit_70_seconds', 'cfg-umum-time-70-preview']
+    ];
+    pairs.forEach(([inputId, outId]) => {
+      const el = $(inputId);
+      const out = $(outId);
+      if (el && out) out.textContent = formatSecondsPreview(el.value);
+    });
   }
 
   async function loadSettings() {
@@ -996,9 +1005,9 @@
   });
 
   // Modul 3 Events
-  if ($('cfg-umum_time_limit_seconds')) {
-    $('cfg-umum_time_limit_seconds').addEventListener('input', updateUmumTimePreview);
-  }
+  ['cfg-umum_time_limit_seconds', 'cfg-umum_time_limit_50_seconds', 'cfg-umum_time_limit_70_seconds'].forEach(id => {
+    if ($(id)) $(id).addEventListener('input', updateUmumTimePreview);
+  });
   $('form-settings').addEventListener('submit', async (e) => {
     e.preventDefault();
     const settings = {};

@@ -430,6 +430,8 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Contains("id=\"cfg-umum_show_topics\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_question_count\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_time_limit_seconds\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_time_limit_50_seconds\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_time_limit_70_seconds\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_difficulty\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_allow_essay\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_advance_threshold_percent\"", adminPageHtml);
@@ -479,6 +481,9 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Equal(30, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("questionCount").GetInt32());
         Assert.False(umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("showTopics").GetBoolean());
         Assert.Equal(300, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("timeLimitSeconds").GetInt32());
+        Assert.Equal(300, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("timeLimit30Seconds").GetInt32());
+        Assert.Equal(480, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("timeLimit50Seconds").GetInt32());
+        Assert.Equal(720, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("timeLimit70Seconds").GetInt32());
         Assert.Equal("professional", umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("difficulty").GetString());
         Assert.False(umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("allowEssay").GetBoolean());
         Assert.Equal(98, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("expertThresholdPercent").GetInt32());
@@ -502,11 +507,13 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Equal(50, umumPlay50.GetProperty("questions").GetArrayLength());
         Assert.Equal(2, umumPlay50.GetProperty("starMultiplier").GetInt32());
         Assert.Equal(6, umumPlay50.GetProperty("maxStars").GetInt32());
+        Assert.Equal(480, umumPlay50.GetProperty("timeLimitSeconds").GetInt32());
 
         var umumPlay70 = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0&questionCount=70");
         Assert.Equal(70, umumPlay70.GetProperty("questions").GetArrayLength());
         Assert.Equal(3, umumPlay70.GetProperty("starMultiplier").GetInt32());
         Assert.Equal(9, umumPlay70.GetProperty("maxStars").GetInt32());
+        Assert.Equal(720, umumPlay70.GetProperty("timeLimitSeconds").GetInt32());
 
         // 13c. Aktifkan showTopics = true & ubah kebijakan Admin (7 menit, sulit, tanpa potong nyawa) -> bahasan kuis spesifik pada topik terpilih!
         var updUmumPolicy = await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
@@ -516,6 +523,8 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
                 ["umum_show_topics"] = "true",
                 ["umum_question_count"] = "50",
                 ["umum_time_limit_seconds"] = "420",
+                ["umum_time_limit_50_seconds"] = "540",
+                ["umum_time_limit_70_seconds"] = "900",
                 ["umum_difficulty"] = "sulit",
                 ["umum_deduct_life_on_wrong"] = "false"
             }
@@ -531,6 +540,12 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Equal("sulit", umumPlaySpecific.GetProperty("difficulty").GetString());
         Assert.False(umumPlaySpecific.GetProperty("deductLifeOnWrong").GetBoolean());
 
+        var umumPlay50Custom = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId={specificChapterId}&questionCount=50");
+        Assert.Equal(540, umumPlay50Custom.GetProperty("timeLimitSeconds").GetInt32());
+
+        var umumPlay70Custom = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId={specificChapterId}&questionCount=70");
+        Assert.Equal(900, umumPlay70Custom.GetProperty("timeLimitSeconds").GetInt32());
+
         // Kembalikan kebijakan default
         await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
         {
@@ -539,6 +554,8 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
                 ["umum_show_topics"] = "false",
                 ["umum_question_count"] = "30",
                 ["umum_time_limit_seconds"] = "300",
+                ["umum_time_limit_50_seconds"] = "480",
+                ["umum_time_limit_70_seconds"] = "720",
                 ["umum_difficulty"] = "professional",
                 ["umum_deduct_life_on_wrong"] = "true"
             }
