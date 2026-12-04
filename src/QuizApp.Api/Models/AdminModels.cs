@@ -2,6 +2,10 @@ namespace QuizApp.Api.Models;
 
 public sealed record AdminLoginRequest(string Password);
 
+public sealed record CategoryUpsertRequest(
+    string Name,
+    int? SortOrder);
+
 public sealed record SubjectUpsertRequest(
     long CategoryId,
     string Name,
@@ -34,3 +38,29 @@ public sealed record ImportCommitRequest(
     string? ErrorPolicy,     // "all_or_nothing" | "skip_invalid"
     string? DuplicatePolicy  // "skip" | "upsert" | "insert_all"
 );
+
+public sealed record AdminUserCreateRequest(
+    string FullName,
+    string Email,
+    string Phone,
+    string Password,
+    string EducationLevel,
+    int? GradeLevel,
+    string? SchoolName,
+    string? HomeroomTeacher);
+
+public sealed record AdminUserUpdateRequest(
+    string FullName,
+    string Email,
+    string Phone,
+    string EducationLevel,
+    int? GradeLevel,
+    string? SchoolName,
+    string? HomeroomTeacher,
+    bool? ProfileCompleted);
+
+public sealed record AdminUserResetPasswordRequest(string NewPassword);
+
+public sealed record AppSettingsUpdateRequest(Dictionary<string, string> Settings);
+
+public sealed record AdminPasswordChangeRequest(string CurrentPassword, string NewPassword);

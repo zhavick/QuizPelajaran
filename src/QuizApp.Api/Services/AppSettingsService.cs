@@ -1,0 +1,111 @@
+using Microsoft.Data.Sqlite;
+using QuizApp.Api.Data;
+
+namespace QuizApp.Api.Services;
+
+/// <summary>
+/// Layanan Konfigurasi Aplikasi yang tersimpan persisten di tabel SQLite app_settings.
+/// </summary>
+public static class AppSettingsService
+{
+    private static readonly (string Key, string DefaultValue, string Description)[] Defaults =
+    {
+        ("app_name", "QuizPelajaran — SDIT Darul Hikmah", "Nama tampilan aplikasi di halaman utama & admin"),
+        ("school_name_default", "SDIT Darul Hikmah", "Nama sekolah bawaan saat siswa melengkapi profil"),
+        ("max_lives", "5", "Batas maksimal nyawa global siswa (1–10)"),
+        ("life_recovery_minutes", "60", "Durasi pemulihan per 1 nyawa dalam menit"),
+        ("default_pg_count", "18", "Jumlah default soal Pilihan Ganda per bab"),
+        ("default_essay_count", "2", "Jumlah default soal Esai per bab"),
+        ("default_pg_points", "100", "Bobot poin default per soal Pilihan Ganda / Benar-Salah"),
+        ("default_essay_points", "150", "Bobot poin default per soal Esai"),
+        ("allow_registration", "true", "Izinkan pendaftaran akun siswa baru secara mandiri"),
+        ("maintenance_mode", "false", "Mode pemeliharaan sementara (menampilkan pemberitahuan sistem)"),
+        ("admin_password_hash", "", "Hash password admin kustom (kosong = gunakan appsettings.json)")
+    };
+
+    public static void EnsureDefaults(SqliteConnection conn)
+    {
+        var now = LifeService.Format(DateTime.UtcNow);
+        foreach (var (key, val, desc) in Defaults)
+        {
+            conn.Exec(
+                """
+                INSERT OR IGNORE INTO app_settings (key, value, description, updated_at)
+                VALUES (@key, @val, @desc, @now)
+                """,
+                new { key, val, desc, now });
+        }
+    }
+
+    public static Dictionary<string, (string Value, string Description, string UpdatedAt)> GetAll(Db db)
+    {
+        using var conn = db.Open();
+        EnsureDefaults(conn);
+        var rows = conn.Query("SELECT key, value, COALESCE(description,'') AS description, updated_at FROM app_settings ORDER BY key ASC");
+        var map = new Dictionary<string, (string, string, string)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rows)
+        {
+            map[r.S("key")] = (r.S("value"), r.S("description"), r.S("updated_at"));
+        }
+        return map;
+    }
+
+    public static string GetString(Db db, string key, string fallback = "")
+    {
+        using var conn = db.Open();
+        var val = conn.Scalar<string>("SELECT value FROM app_settings WHERE key=@key", new { key });
+        return string.IsNullOrEmpty(val) ? fallback : val;
+    }
+
+    public static bool GetBool(Db db, string key, bool fallback = false)
+    {
+        var raw = GetString(db, key, "");
+        if (bool.TryParse(raw, out var b)) return b;
+        return fallback;
+    }
+
+    public static void SetMany(Db db, IDictionary<string, string> updates, DateTime utcNow)
+    {
+        var nowStr = LifeService.Format(utcNow);
+        using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
+        foreach (var kv in updates)
+        {
+            if (string.Equals(kv.Key, "admin_password_hash", StringComparison.OrdinalIgnoreCase))
+                continue; // Ubah password harus melalui endpoint khusus ganti password
+
+            conn.Exec(
+                """
+                INSERT INTO app_settings (key, value, updated_at)
+                VALUES (@key, @val, @nowStr)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+                """,
+                new { key = kv.Key.Trim(), val = (kv.Value ?? "").Trim(), nowStr }, tx);
+        }
+        tx.Commit();
+    }
+
+    public static bool VerifyAdminPassword(Db db, IConfiguration config, string inputPassword)
+    {
+        var customHash = GetString(db, "admin_password_hash", "");
+        if (!string.IsNullOrWhiteSpace(customHash))
+            return PasswordHasher.Verify(inputPassword, customHash);
+
+        var expected = config["QuizApp:AdminPassword"] ?? "admin123";
+        return string.Equals(inputPassword, expected, StringComparison.Ordinal);
+    }
+
+    public static void SetAdminPassword(Db db, string newPassword, DateTime utcNow)
+    {
+        var hash = PasswordHasher.Hash(newPassword);
+        var nowStr = LifeService.Format(utcNow);
+        using var conn = db.Open();
+        conn.Exec(
+            """
+            INSERT INTO app_settings (key, value, description, updated_at)
+            VALUES ('admin_password_hash', @hash, 'Hash password admin kustom', @nowStr)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            """,
+            new { hash, nowStr });
+    }
+}

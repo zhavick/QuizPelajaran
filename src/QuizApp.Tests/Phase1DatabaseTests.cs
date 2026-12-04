@@ -33,7 +33,7 @@ public class Phase1DatabaseTests : IDisposable
             .ToArray();
 
         Assert.Equal(
-            new[] { "categories", "chapters", "questions", "scores", "subjects", "user_progress", "users" },
+            new[] { "app_settings", "audit_logs", "categories", "chapters", "questions", "scores", "subjects", "user_progress", "users" },
             tables);
 
         var fk = conn.Scalar<long>("PRAGMA foreign_keys;");

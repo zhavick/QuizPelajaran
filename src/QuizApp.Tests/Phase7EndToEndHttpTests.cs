@@ -277,13 +277,132 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
             hofJson.GetProperty("entries").EnumerateArray(),
             e => e.GetProperty("fullName").GetString() == "Budi E2E");
 
-        // 11. Admin unduh template .xlsx & export siswa .csv
+        // 11. Admin unduh template .xlsx & export siswa .csv (Modul 4: Import & Export)
         var tplRes = await adminHttp.GetAsync("/quiz/api/admin/import/template?format=xlsx");
         Assert.Equal(HttpStatusCode.OK, tplRes.StatusCode);
         var expRes = await adminHttp.GetAsync("/quiz/api/admin/export?type=students&format=csv");
         Assert.Equal(HttpStatusCode.OK, expRes.StatusCode);
         var expCsv = await expRes.Content.ReadAsStringAsync();
         Assert.Contains("Budi E2E", expCsv);
+
+        // 12. Verifikasi 6 Modul Admin End-to-End
+        // 12a. Modul 1: Pengelolaan User (Create -> Update -> Reset Password -> Delete)
+        var createUserRes = await adminHttp.PostAsJsonAsync("/quiz/api/admin/users", new
+        {
+            fullName = "Aisyah AdminTest",
+            email = "aisyah.admintest@example.com",
+            phone = "081299988877",
+            password = "password123",
+            educationLevel = "SD",
+            gradeLevel = 2,
+            schoolName = "SDIT Darul Hikmah",
+            homeroomTeacher = "Ustadzah Hana"
+        });
+        Assert.Equal(HttpStatusCode.OK, createUserRes.StatusCode);
+        var newUserId = (await createUserRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+
+        var updUserRes = await adminHttp.PutAsJsonAsync($"/quiz/api/admin/users/{newUserId}", new
+        {
+            fullName = "Aisyah AdminTest Updated",
+            email = "aisyah.admintest@example.com",
+            phone = "081299988877",
+            educationLevel = "SD",
+            gradeLevel = 2,
+            schoolName = "SDIT Darul Hikmah",
+            homeroomTeacher = "Ustadzah Hana",
+            profileCompleted = true
+        });
+        Assert.Equal(HttpStatusCode.OK, updUserRes.StatusCode);
+
+        var resetPwdRes = await adminHttp.PostAsJsonAsync($"/quiz/api/admin/users/{newUserId}/reset-password", new { newPassword = "newpass123" });
+        Assert.Equal(HttpStatusCode.OK, resetPwdRes.StatusCode);
+
+        var delUserRes = await adminHttp.DeleteAsync($"/quiz/api/admin/users/{newUserId}");
+        Assert.Equal(HttpStatusCode.OK, delUserRes.StatusCode);
+
+        // 12b. Modul 5: Master Data Quiz (Category CRUD + Subject/Chapter Update)
+        var createCatRes = await adminHttp.PostAsJsonAsync("/quiz/api/admin/categories", new { name = "TK", sortOrder = 0 });
+        Assert.Equal(HttpStatusCode.OK, createCatRes.StatusCode);
+        var catId = (await createCatRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        var updCatRes = await adminHttp.PutAsJsonAsync($"/quiz/api/admin/categories/{catId}", new { name = "PAUD", sortOrder = 0 });
+        Assert.Equal(HttpStatusCode.OK, updCatRes.StatusCode);
+        var delCatRes = await adminHttp.DeleteAsync($"/quiz/api/admin/categories/{catId}");
+        Assert.Equal(HttpStatusCode.OK, delCatRes.StatusCode);
+
+        // 12c. Modul 6: Bank Soal Data Quiz (Create -> Edit -> Gallery -> Delete)
+        var galleryRes = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/images");
+        Assert.True(galleryRes.GetArrayLength() >= 35);
+
+        var createQRes = await adminHttp.PostAsJsonAsync("/quiz/api/admin/questions", new
+        {
+            subjectId = mathSdId,
+            chapterId = bab3Id,
+            type = "multiple_choice",
+            questionText = "Soal Admin CRUD E2E: 1 + 1 = ?",
+            imageUrl = "/quiz/img/math_bangun_datar.jpg",
+            options = new[] { "2", "3", "4", "5" },
+            answerKey = "0",
+            sampleAnswer = "1 + 1 = 2",
+            points = 100
+        });
+        Assert.Equal(HttpStatusCode.OK, createQRes.StatusCode);
+        var createdQId = (await createQRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        var updQRes = await adminHttp.PutAsJsonAsync($"/quiz/api/admin/questions/{createdQId}", new
+        {
+            subjectId = mathSdId,
+            chapterId = bab3Id,
+            type = "multiple_choice",
+            questionText = "Soal Admin CRUD E2E Edited: 2 + 2 = ?",
+            imageUrl = "/quiz/img/math_bangun_datar.jpg",
+            options = new[] { "4", "3", "5", "6" },
+            answerKey = "0",
+            sampleAnswer = "2 + 2 = 4",
+            points = 100
+        });
+        Assert.Equal(HttpStatusCode.OK, updQRes.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await adminHttp.DeleteAsync($"/quiz/api/admin/questions/{createdQId}")).StatusCode);
+
+        // 12d. Modul 3: Konfigurasi Aplikasi (tutup pendaftaran -> cek ditolak 403 -> buka lagi -> ubah password admin)
+        var settingsJson = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/settings");
+        Assert.True(settingsJson.GetProperty("settings").GetArrayLength() >= 8);
+
+        var closeRegRes = await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
+        {
+            settings = new Dictionary<string, string> { ["allow_registration"] = "false" }
+        });
+        Assert.Equal(HttpStatusCode.OK, closeRegRes.StatusCode);
+
+        var blockedRegRes = await _http.PostAsJsonAsync("/quiz/api/auth/register", new
+        {
+            fullName = "Siswa Tertolak",
+            phone = "081200001111",
+            email = "tertolak@example.com",
+            password = "password123",
+            educationLevel = "SD"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, blockedRegRes.StatusCode);
+
+        await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
+        {
+            settings = new Dictionary<string, string> { ["allow_registration"] = "true" }
+        });
+
+        // 12e. Modul 2: Audit Trail (daftar log tercatat & export CSV berhasil)
+        var auditList = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/audit-logs?limit=50");
+        Assert.True(auditList.GetArrayLength() >= 5);
+        var auditExportRes = await adminHttp.GetAsync("/quiz/api/admin/audit-logs/export");
+        Assert.Equal(HttpStatusCode.OK, auditExportRes.StatusCode);
+        var auditCsv = await auditExportRes.Content.ReadAsStringAsync();
+        Assert.Contains("waktu_utc,aktor,modul,aksi", auditCsv);
+
+        // 12f. Halaman HTML Admin memiliki ke-6 modul navigasi
+        var adminPageHtml = await _http.GetStringAsync("/quiz/admin/");
+        Assert.Contains("data-tab=\"users\"", adminPageHtml);
+        Assert.Contains("data-tab=\"audit\"", adminPageHtml);
+        Assert.Contains("data-tab=\"settings\"", adminPageHtml);
+        Assert.Contains("data-tab=\"import\"", adminPageHtml);
+        Assert.Contains("data-tab=\"master\"", adminPageHtml);
+        Assert.Contains("data-tab=\"questions\"", adminPageHtml);
     }
 
     private static int GetFreePort()

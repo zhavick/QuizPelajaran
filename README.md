@@ -17,7 +17,7 @@ Aplikasi ini telah dikhususkan dan disesuaikan untuk kurikulum **SDIT Darul Hikm
 2. [Kurikulum & Struktur Bank Soal](#-kurikulum--struktur-bank-soal)
 3. [Arsitektur Teknis & Kompatibilitas iPad 1](#-arsitektur-teknis--kompatibilitas-ipad-1)
 4. [Mekanik Gameplay & Penilaian](#-mekanik-gameplay--penilaian)
-5. [Dashboard Admin & Manajemen Bank Soal](#-dashboard-admin--manajemen-bank-soal)
+5. [Dashboard Admin (6 Modul Terpadu)](#-dashboard-admin-6-modul-terpadu)
 6. [Panduan Instalasi & Menjalankan Aplikasi](#-panduan-instalasi--menjalankan-aplikasi)
 7. [Deployment (Docker & Nginx)](#-deployment-docker--nginx)
 8. [Struktur Direktori Proyek](#-struktur-direktori-proyek)
@@ -120,19 +120,30 @@ Untuk menjamin kelancaran 100% pada **Apple iPad Generasi 1 (Safari iOS 5.1.1)**
 
 ---
 
-## 📊 Dashboard Admin & Manajemen Bank Soal
+## 📊 Dashboard Admin (6 Modul Terpadu)
 
 Akses panel admin di: `http://localhost:3388/quiz/admin/`
 
-Fitur Dashboard Admin:
-1. **Manajemen Soal & Bab**: Menambah, mengedit, dan menonaktifkan bab maupun pertanyaan.
-2. **Import Massal Excel / CSV / ZIP**:
-   * Mendukung format file `.xlsx` dan `.csv` (delimiter koma `,` atau titik koma `;` khas Excel Indonesia).
-   * **Preview 2-Tahap**: Pratinjau validasi data baris demi baris sebelum melakukan komitmen penyimpanan ke database.
-   * Kebijakan error: *All-or-Nothing* (batalkan semua jika ada error) atau *Skip Invalid* (lewati yang salah).
-   * Mode duplikasi: *Skip Duplicate*, *Upsert*, atau *Insert All*.
-3. **Export Data**: Ekspor bank soal dan rekap nilai siswa ke file spreadsheet.
-4. **Manajemen Siswa**: Pemantauan data siswa, kelas, wali kelas, reset nyawa, dan rekap bintang.
+Dashboard Admin dilengkapi **Ringkasan Statistik** (overview) dan **6 modul pengelolaan terpadu**:
+1. **Modul Pengelolaan User**:
+   * Tambah akun siswa baru, edit biodata lengkap (`nama`, `email`, `no. telp`, `jenjang`, `kelas`, `sekolah`, `wali kelas`, `status profil`), hapus user, reset password, reset nyawa (penuh 5 nyawa), dan reset progres/skor siswa.
+   * Filter pencarian berdasarkan teks (nama/email/telepon/sekolah), jenjang (`SD`/`SMP`/`SMA`), dan kelas (`1–12`).
+2. **Modul Audit Trail**:
+   * Pencatatan otomatis seluruh aktivitas penting ke tabel SQLite `audit_logs` (login admin, pendaftaran user, perubahan user/master data/bank soal, konfigurasi aplikasi, import/export).
+   * Filter berdasarkan modul, aksi (`CREATE`, `UPDATE`, `DELETE`, `IMPORT`, `EXPORT`, `LOGIN`, dll.), dan pencarian bebas, plus tombol **Export Audit Trail (.csv)** dan pembersihan log lama.
+3. **Modul Konfigurasi Aplikasi**:
+   * Pengaturan persisten pada tabel SQLite `app_settings` (nama aplikasi, nama sekolah, jumlah nyawa maksimal, interval pemulihan nyawa, toggle aktif/nonaktif pendaftaran siswa baru `allow_registration`, mode maintenance, kebijakan anti-bocoran kunci PG, batas bintang 1–3).
+   * Ganti password admin secara aman (PBKDF2 hash tersimpan persisten) serta panel informasi runtime sistem.
+4. **Modul Import & Export**:
+   * Unduh template `.xlsx` dan `.csv` seragam (delimiter koma `,` atau titik koma `;` khas Excel Indonesia).
+   * **Preview 2-Tahap** untuk `.xlsx`, `.csv`, dan `.zip` bergambar sebelum komitmen transaksi SQLite (mendukung kebijakan error *All-or-Nothing* / *Skip Invalid* dan mode duplikasi *Skip Duplicate* / *Upsert* / *Insert All*).
+   * Export Bank Soal (seluruhnya atau filter per mata pelajaran), Export Rekap Nilai Siswa (`.xlsx`/`.csv`), dan Export Audit Trail (`.csv`) dengan sanitasi *Formula Injection*.
+5. **Modul Pengelolaan Master Data Quiz**:
+   * CRUD penuh serta toggle aktif/nonaktif untuk **Kategori / Jenjang** (`SD`, `SMP`, `SMA`), **Mata Pelajaran** (termasuk tingkat kelas & `essay_mode`: `standard` / `math_plain`), dan **Bab per Semester** (`Semester 1/2`, `early_mid`/`mid_late`).
+6. **Modul Pengelolaan Bank Soal Data Quiz**:
+   * CRUD penuh (Tambah, Edit langsung di form, dan Hapus) untuk soal **Pilihan Ganda (`PG`)**, **Benar/Salah (`BS`)**, dan **Esai (`ESAI`)**.
+   * Filter lanjutan berdasarkan jenjang, mata pelajaran, bab, tipe soal, status gambar (*bergambar / tanpa gambar*), dan kata kunci.
+   * Upload gambar otomatis dikompresi ke `.jpg` maks lebar `600px` ramah iPad 1, ditambah **Galeri Gambar Bawaan (`/quiz/img/`)** siap pilih sekali klik.
 
 ---
 

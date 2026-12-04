@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Admin — Game Quiz Edukasi (SD – SMA)</title>
+  <title>Panel Admin — QuizPelajaran (SD – SMA)</title>
   <link rel="stylesheet" href="/quiz/admin/admin.css">
 </head>
 <body>
@@ -11,9 +11,9 @@
   <!-- Login Overlay -->
   <div id="admin-login-screen" class="login-screen">
     <div class="login-card">
-      <div class="login-badge">PANEL ADMIN</div>
-      <h1>Game Quiz Edukasi</h1>
-      <p>Masuk untuk mengelola kurikulum SD–SMA, bank soal, import CSV/Excel, dan rekap bintang siswa.</p>
+      <div class="login-badge">PANEL ADMIN TERPADU</div>
+      <h1>QuizPelajaran Admin</h1>
+      <p>Masuk untuk mengelola User, Audit Trail, Konfigurasi Aplikasi, Import/Export, Master Data Quiz, dan Bank Soal.</p>
       <div id="login-error" class="alert alert-error hidden"></div>
       <form id="admin-login-form">
         <label for="admin-password">Password Admin</label>
@@ -31,15 +31,17 @@
     <header class="topbar">
       <div class="topbar-brand">
         <span class="brand-dot"></span>
-        <strong>QuizApp Admin</strong>
-        <span class="badge">SD – SMA</span>
+        <strong id="brand-app-name">QuizApp Admin</strong>
+        <span class="badge">6 Modul</span>
       </div>
       <nav class="topbar-nav">
         <button class="nav-btn active" data-tab="overview">Ringkasan</button>
-        <button class="nav-btn" data-tab="curriculum">Mapel &amp; Bab</button>
-        <button class="nav-btn" data-tab="questions">Bank Soal</button>
-        <button class="nav-btn" data-tab="import">Import / Export</button>
-        <button class="nav-btn" data-tab="students">Siswa &amp; Bintang</button>
+        <button class="nav-btn" data-tab="users">1. Pengelolaan User</button>
+        <button class="nav-btn" data-tab="audit">2. Audit Trail</button>
+        <button class="nav-btn" data-tab="settings">3. Konfigurasi</button>
+        <button class="nav-btn" data-tab="import">4. Import &amp; Export</button>
+        <button class="nav-btn" data-tab="master">5. Master Data Quiz</button>
+        <button class="nav-btn" data-tab="questions">6. Bank Soal</button>
       </nav>
       <div class="topbar-actions">
         <a href="/quiz/" target="_blank" class="btn btn-outline btn-sm">Buka Game</a>
@@ -50,33 +52,399 @@
     <main class="main-wrap">
       <div id="toast" class="alert hidden"></div>
 
-      <!-- TAB 1: OVERVIEW -->
+      <!-- TAB 0: RINGKASAN -->
       <section id="tab-overview" class="tab-panel">
-        <h2>Ringkasan Sistem</h2>
+        <div class="section-head">
+          <h2>Ringkasan Sistem &amp; Navigasi Cepat</h2>
+          <span id="ov-maintenance-badge" class="pill pill-warn hidden">Mode Pemeliharaan Aktif</span>
+        </div>
         <div class="stats-grid">
           <div class="stat-card"><div class="stat-label">Jenjang</div><div class="stat-val" id="st-categories">0</div></div>
           <div class="stat-card"><div class="stat-label">Mata Pelajaran</div><div class="stat-val" id="st-subjects">0</div></div>
           <div class="stat-card"><div class="stat-label">Bab Semester</div><div class="stat-val" id="st-chapters">0</div></div>
           <div class="stat-card"><div class="stat-label">Total Bank Soal</div><div class="stat-val" id="st-questions">0</div></div>
-          <div class="stat-card"><div class="stat-label">Siswa Terdaftar</div><div class="stat-val" id="st-students">0</div></div>
+          <div class="stat-card"><div class="stat-label">Soal Bergambar</div><div class="stat-val" id="st-img-questions">0</div></div>
+          <div class="stat-card"><div class="stat-label">User Terdaftar</div><div class="stat-val" id="st-students">0</div></div>
           <div class="stat-card"><div class="stat-label">Sesi Bermain</div><div class="stat-val" id="st-plays">0</div></div>
+          <div class="stat-card"><div class="stat-label">Log Audit Trail</div><div class="stat-val" id="st-audits">0</div></div>
+        </div>
+
+        <div class="module-grid">
+          <button type="button" class="module-tile" data-goto="users">
+            <strong>1. Pengelolaan User</strong>
+            <span>Tambah, edit, reset password, reset nyawa, &amp; hapus akun siswa.</span>
+          </button>
+          <button type="button" class="module-tile" data-goto="audit">
+            <strong>2. Audit Trail</strong>
+            <span>Pantau seluruh riwayat aktivitas admin, impor/ekspor, &amp; perubahan data.</span>
+          </button>
+          <button type="button" class="module-tile" data-goto="settings">
+            <strong>3. Konfigurasi Aplikasi</strong>
+            <span>Atur nama sekolah, nyawa, poin default, pendaftaran, &amp; password admin.</span>
+          </button>
+          <button type="button" class="module-tile" data-goto="import">
+            <strong>4. Import &amp; Export</strong>
+            <span>Wizard impor Excel/CSV/ZIP bervalidasi &amp; ekspor bank soal/rekap siswa.</span>
+          </button>
+          <button type="button" class="module-tile" data-goto="master">
+            <strong>5. Master Data Quiz</strong>
+            <span>Kelola Jenjang, Mata Pelajaran, Mode Esai, &amp; Bab Semester 1/2.</span>
+          </button>
+          <button type="button" class="module-tile" data-goto="questions">
+            <strong>6. Bank Soal Data Quiz</strong>
+            <span>Tambah/edit soal PG, Benar-Salah, Esai, galeri gambar, &amp; auto-optimize.</span>
+          </button>
+        </div>
+
+        <div class="card">
+          <h3>Aktivitas Audit Trail Terbaru</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Waktu (UTC)</th><th>Aktor</th><th>Modul</th><th>Aksi</th><th>Ringkasan</th></tr></thead>
+              <tbody id="tbody-ov-audits"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <!-- TAB 2: KURIKULUM (MAPEL & BAB SEMESTER) -->
-      <section id="tab-curriculum" class="tab-panel hidden">
+      <!-- MODUL 1: PENGELOLAAN USER -->
+      <section id="tab-users" class="tab-panel hidden">
+        <h2>1. Modul Pengelolaan User</h2>
+        <div class="card">
+          <h3 id="user-form-title">Tambah User Siswa Baru</h3>
+          <form id="form-user" class="grid-form">
+            <input type="hidden" id="u-id">
+            <div class="inline-3">
+              <div><label>Nama Lengkap</label><input type="text" id="u-name" placeholder="Nama lengkap siswa" required></div>
+              <div><label>Email</label><input type="email" id="u-email" placeholder="siswa@sekolah.sch.id" required></div>
+              <div><label>No. Telepon</label><input type="text" id="u-phone" placeholder="081234567890" required></div>
+            </div>
+            <div class="inline-4">
+              <div id="u-pass-wrap">
+                <label>Password (min. 6 karakter)</label>
+                <input type="password" id="u-password" placeholder="Password awal">
+              </div>
+              <div>
+                <label>Jenjang</label>
+                <select id="u-level">
+                  <option value="SD">SD</option>
+                  <option value="SMP">SMP</option>
+                  <option value="SMA">SMA</option>
+                </select>
+              </div>
+              <div>
+                <label>Kelas</label>
+                <select id="u-grade">
+                  <option value="0">* (Semua Kelas)</option>
+                  <option value="1">Kelas 1 (SD)</option>
+                  <option value="2">Kelas 2 (SD)</option>
+                  <option value="3">Kelas 3 (SD)</option>
+                  <option value="4">Kelas 4 (SD)</option>
+                  <option value="5">Kelas 5 (SD)</option>
+                  <option value="6">Kelas 6 (SD)</option>
+                  <option value="7">Kelas 7 (SMP)</option>
+                  <option value="8">Kelas 8 (SMP)</option>
+                  <option value="9">Kelas 9 (SMP)</option>
+                  <option value="10">Kelas 10 (SMA)</option>
+                  <option value="11">Kelas 11 (SMA)</option>
+                  <option value="12">Kelas 12 (SMA)</option>
+                </select>
+              </div>
+              <div><label>Nama Sekolah</label><input type="text" id="u-school" placeholder="SDIT Darul Hikmah"></div>
+            </div>
+            <div class="inline-2">
+              <div><label>Nama Wali Kelas</label><input type="text" id="u-teacher" placeholder="Ustadz / Ustadzah ..."></div>
+              <div class="checkbox-align">
+                <label class="check-inline"><input type="checkbox" id="u-profile-done" checked> Profil Sekolah Sudah Lengkap</label>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary" id="btn-user-save">Simpan User</button>
+              <button type="button" id="btn-user-reset" class="btn btn-outline">Reset Form</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="filter-bar">
+            <select id="filter-st-level">
+              <option value="">Semua Jenjang</option>
+              <option value="SD">SD</option>
+              <option value="SMP">SMP</option>
+              <option value="SMA">SMA</option>
+            </select>
+            <select id="filter-st-grade">
+              <option value="">Semua Kelas</option>
+              <option value="0">* (Semua)</option>
+              <option value="1">Kelas 1</option>
+              <option value="2">Kelas 2</option>
+              <option value="3">Kelas 3</option>
+              <option value="4">Kelas 4</option>
+              <option value="5">Kelas 5</option>
+              <option value="6">Kelas 6</option>
+              <option value="7">Kelas 7</option>
+              <option value="8">Kelas 8</option>
+              <option value="9">Kelas 9</option>
+              <option value="10">Kelas 10</option>
+              <option value="11">Kelas 11</option>
+              <option value="12">Kelas 12</option>
+            </select>
+            <input type="text" id="filter-st-search" placeholder="Cari nama, email, telp, sekolah...">
+            <button type="button" id="btn-filter-st" class="btn btn-primary btn-sm">Cari</button>
+            <button type="button" id="btn-reset-scores" class="btn btn-danger btn-sm" style="margin-left:auto;">Reset Semua Skor</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Kontak</th>
+                  <th>Jenjang &amp; Kelas</th>
+                  <th>Sekolah &amp; Wali</th>
+                  <th>Nyawa</th>
+                  <th>Bintang &amp; Skor</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-students"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODUL 2: AUDIT TRAIL -->
+      <section id="tab-audit" class="tab-panel hidden">
+        <h2>2. Modul Audit Trail</h2>
+        <div class="card">
+          <div class="filter-bar">
+            <select id="filter-audit-module">
+              <option value="">Semua Modul</option>
+              <option value="AUTH">AUTH (Login)</option>
+              <option value="USERS">USERS (Pengelolaan User)</option>
+              <option value="MASTER">MASTER (Master Data Quiz)</option>
+              <option value="QUESTIONS">QUESTIONS (Bank Soal)</option>
+              <option value="IMPORT_EXPORT">IMPORT_EXPORT</option>
+              <option value="CONFIG">CONFIG (Konfigurasi)</option>
+              <option value="AUDIT">AUDIT</option>
+            </select>
+            <select id="filter-audit-action">
+              <option value="">Semua Aksi</option>
+              <option value="LOGIN">LOGIN</option>
+              <option value="LOGIN_FAILED">LOGIN_FAILED</option>
+              <option value="REGISTER">REGISTER</option>
+              <option value="CREATE">CREATE</option>
+              <option value="UPDATE">UPDATE</option>
+              <option value="DELETE">DELETE</option>
+              <option value="IMPORT">IMPORT</option>
+              <option value="EXPORT">EXPORT</option>
+              <option value="RESET_LIVES">RESET_LIVES</option>
+              <option value="RESET_PASSWORD">RESET_PASSWORD</option>
+              <option value="RESET_SCORES">RESET_SCORES</option>
+              <option value="CHANGE_PASSWORD">CHANGE_PASSWORD</option>
+            </select>
+            <input type="text" id="filter-audit-search" placeholder="Cari ringkasan / aktor...">
+            <button type="button" id="btn-filter-audit" class="btn btn-primary btn-sm">Filter</button>
+            <button type="button" id="btn-export-audit" class="btn btn-success btn-sm" style="margin-left:auto;">Export CSV</button>
+            <button type="button" id="btn-clear-audit" class="btn btn-danger btn-sm">Bersihkan Log</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Waktu (UTC)</th>
+                  <th>Aktor</th>
+                  <th>Modul</th>
+                  <th>Aksi</th>
+                  <th>Entitas</th>
+                  <th>Ringkasan Aktivitas</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-audit"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODUL 3: KONFIGURASI APLIKASI -->
+      <section id="tab-settings" class="tab-panel hidden">
+        <h2>3. Modul Konfigurasi Aplikasi</h2>
         <div class="two-col">
-          <!-- Mapel -->
           <div class="card">
-            <h3>Tambah / Kelola Mata Pelajaran</h3>
+            <h3>Pengaturan Umum &amp; Aturan Kuis</h3>
+            <form id="form-settings" class="grid-form">
+              <div>
+                <label>Nama Aplikasi</label>
+                <input type="text" id="cfg-app_name" required>
+              </div>
+              <div>
+                <label>Nama Sekolah Default</label>
+                <input type="text" id="cfg-school_name_default" required>
+              </div>
+              <div class="inline-2">
+                <div><label>Maksimal Nyawa Global (1–10)</label><input type="number" id="cfg-max_lives" min="1" max="10" required></div>
+                <div><label>Durasi Pemulihan / Nyawa (menit)</label><input type="number" id="cfg-life_recovery_minutes" min="5" max="1440" required></div>
+              </div>
+              <div class="inline-2">
+                <div><label>Default Kuota PG per Bab</label><input type="number" id="cfg-default_pg_count" min="1" max="100" required></div>
+                <div><label>Default Kuota Esai per Bab</label><input type="number" id="cfg-default_essay_count" min="0" max="50" required></div>
+              </div>
+              <div class="inline-2">
+                <div><label>Default Poin PG / BS</label><input type="number" id="cfg-default_pg_points" min="10" max="1000" required></div>
+                <div><label>Default Poin Esai</label><input type="number" id="cfg-default_essay_points" min="10" max="1000" required></div>
+              </div>
+              <div class="inline-2">
+                <div>
+                  <label>Pendaftaran Akun Siswa Mandiri</label>
+                  <select id="cfg-allow_registration">
+                    <option value="true">Diizinkan (Terbuka)</option>
+                    <option value="false">Ditutup Sementara</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Mode Pemeliharaan (Maintenance)</label>
+                  <select id="cfg-maintenance_mode">
+                    <option value="false">Nonaktif (Normal)</option>
+                    <option value="true">Aktif</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Simpan Konfigurasi Aplikasi</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Keamanan &amp; Password Admin</h3>
+            <p class="muted" id="cfg-pwd-status">Status password admin sedang dimuat...</p>
+            <form id="form-admin-password" class="grid-form">
+              <div><label>Password Admin Saat Ini</label><input type="password" id="pwd-current" required></div>
+              <div><label>Password Admin Baru (min. 6 karakter)</label><input type="password" id="pwd-new" required></div>
+              <div><label>Konfirmasi Password Baru</label><input type="password" id="pwd-confirm" required></div>
+              <button type="submit" class="btn btn-warning">Ubah Password Admin</button>
+            </form>
+            <hr>
+            <h3>Informasi Lingkungan Server</h3>
+            <div id="cfg-system-info" class="sys-info-box">Memuat info server...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODUL 4: IMPORT & EXPORT -->
+      <section id="tab-import" class="tab-panel hidden">
+        <h2>4. Modul Import &amp; Export</h2>
+        <div class="two-col">
+          <div class="card">
+            <h3>1. Unduh Template &amp; Upload File Import</h3>
+            <p class="muted">Mendukung <strong>Excel (.xlsx)</strong>, <strong>CSV (.csv — koma &amp; titik koma)</strong>, dan <strong>paket ZIP (.zip)</strong> berisi spreadsheet + folder gambar.</p>
+            <div class="btn-row">
+              <button type="button" id="btn-dl-xlsx" class="btn btn-success btn-sm">Unduh Template .xlsx</button>
+              <button type="button" id="btn-dl-csv" class="btn btn-outline btn-sm">Unduh Template .csv</button>
+            </div>
+            <hr>
+            <form id="form-import-preview" class="grid-form">
+              <div>
+                <label>Target Mapel (Opsional — jika dikosongkan di file)</label>
+                <select id="imp-target-subject"><option value="">Ikuti kolom di file</option></select>
+              </div>
+              <div>
+                <label>Target Bab (Opsional)</label>
+                <select id="imp-target-chapter"><option value="">Ikuti kolom di file</option></select>
+              </div>
+              <div>
+                <label>Pilih File (.xlsx / .csv / .zip)</label>
+                <input type="file" id="imp-file" accept=".xlsx,.csv,.zip" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Upload &amp; Preview Validasi</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Export Bank Soal, Rekap Siswa &amp; Audit</h3>
+            <p class="muted">File hasil export sudah dilindungi dari <em>Formula Injection</em> dan siap diedit ulang untuk re-import.</p>
+            <div class="grid-form">
+              <div>
+                <label>Filter Mata Pelajaran untuk Export Bank Soal</label>
+                <select id="exp-q-subject"><option value="">Semua Mata Pelajaran</option></select>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btn-exp-q-xlsx" class="btn btn-primary btn-sm">Export Bank Soal (.xlsx)</button>
+              <button type="button" id="btn-exp-q-csv" class="btn btn-outline btn-sm">Export Bank Soal (.csv)</button>
+            </div>
+            <hr>
+            <div class="btn-row">
+              <button type="button" id="btn-exp-s-xlsx" class="btn btn-success btn-sm">Export Rekap Siswa (.xlsx)</button>
+              <button type="button" id="btn-exp-s-csv" class="btn btn-outline btn-sm">Export Rekap Siswa (.csv)</button>
+              <button type="button" id="btn-exp-audit-csv" class="btn btn-outline btn-sm">Export Audit Trail (.csv)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hasil Dry-Run Preview -->
+        <div id="import-preview-card" class="card hidden">
+          <h3>2. Laporan Pratinjau Validasi (Dry-Run)</h3>
+          <div id="imp-summary" class="summary-pills"></div>
+          <div class="filter-bar">
+            <label>Kebijakan Error:
+              <select id="imp-error-policy">
+                <option value="all_or_nothing">Batalkan Semua jika ada Error (All-or-Nothing)</option>
+                <option value="skip_invalid">Impor Baris Valid Saja (Skip Invalid)</option>
+              </select>
+            </label>
+            <label>Duplikat:
+              <select id="imp-dup-policy">
+                <option value="skip">Lewati Duplikat</option>
+                <option value="upsert">Timpa / Upsert berdasarkan ID</option>
+                <option value="insert_all">Tambahkan Semua</option>
+              </select>
+            </label>
+            <button type="button" id="btn-commit-import" class="btn btn-success">Konfirmasi &amp; Simpan ke Database</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Baris</th><th>Status</th><th>Jenjang / Mapel / Bab</th><th>Tipe</th><th>Pertanyaan</th><th>Keterangan</th></tr></thead>
+              <tbody id="tbody-import-preview"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODUL 5: MASTER DATA QUIZ (JENJANG, MAPEL & BAB SEMESTER) -->
+      <section id="tab-master" class="tab-panel hidden">
+        <h2>5. Modul Pengelolaan Master Data Quiz</h2>
+
+        <!-- Master Jenjang / Kategori -->
+        <div class="card">
+          <h3 id="cat-form-title">Master Jenjang / Kategori</h3>
+          <form id="form-category" class="filter-bar">
+            <input type="hidden" id="cat-id">
+            <input type="text" id="cat-name" placeholder="Nama Jenjang (misal: SD, SMP, SMA)" required>
+            <input type="number" id="cat-order" value="1" min="0" style="width:110px;" title="Urutan tampil">
+            <button type="submit" class="btn btn-primary btn-sm">Simpan Jenjang</button>
+            <button type="button" id="btn-cat-reset" class="btn btn-outline btn-sm">Reset</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Nama Jenjang</th><th>Urutan</th><th>Jumlah Mapel</th><th>Aksi</th></tr></thead>
+              <tbody id="tbody-categories"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <!-- Master Mata Pelajaran -->
+          <div class="card">
+            <h3 id="sub-form-title">Master Mata Pelajaran</h3>
             <form id="form-subject" class="grid-form">
+              <input type="hidden" id="sub-id">
               <div>
                 <label>Jenjang</label>
                 <select id="sub-cat" required></select>
               </div>
               <div>
                 <label>Nama Mata Pelajaran</label>
-                <input type="text" id="sub-name" placeholder="Contoh: Kimia SMA / Matematika SD" required>
+                <input type="text" id="sub-name" placeholder="Contoh: Bahasa Arab SD Kelas 2" required>
               </div>
               <div>
                 <label>Mode Evaluasi Esai</label>
@@ -85,24 +453,34 @@
                   <option value="math_plain">Matematika Tanpa Notasi (math_plain)</option>
                 </select>
               </div>
-              <div class="inline-2">
-                <div><label>Kuota PG</label><input type="number" id="sub-pg" value="20" min="1"></div>
-                <div><label>Kuota Esai</label><input type="number" id="sub-es" value="5" min="1"></div>
+              <div class="inline-3">
+                <div><label>Kuota PG</label><input type="number" id="sub-pg" value="18" min="1"></div>
+                <div><label>Kuota Esai</label><input type="number" id="sub-es" value="2" min="0"></div>
+                <div class="checkbox-align"><label class="check-inline"><input type="checkbox" id="sub-active" checked> Aktif</label></div>
               </div>
-              <button type="submit" class="btn btn-primary">Simpan Mata Pelajaran</button>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Simpan Mata Pelajaran</button>
+                <button type="button" id="btn-sub-reset" class="btn btn-outline">Reset</button>
+              </div>
             </form>
+            <div class="filter-bar">
+              <select id="filter-sub-cat"><option value="">Semua Jenjang</option></select>
+              <input type="text" id="filter-sub-search" placeholder="Cari mapel...">
+              <button type="button" id="btn-filter-sub" class="btn btn-outline btn-sm">Filter</button>
+            </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Jenjang</th><th>Mapel</th><th>Mode Esai</th><th>Bab/Soal</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>Jenjang</th><th>Mapel</th><th>Mode / Status</th><th>Bab/Soal</th><th>Aksi</th></tr></thead>
                 <tbody id="tbody-subjects"></tbody>
               </table>
             </div>
           </div>
 
-          <!-- Bab Semester -->
+          <!-- Master Bab Semester -->
           <div class="card">
-            <h3>Tambah / Kelola Bab Semester</h3>
+            <h3 id="ch-form-title">Master Bab Semester</h3>
             <form id="form-chapter" class="grid-form">
+              <input type="hidden" id="ch-id">
               <div>
                 <label>Mata Pelajaran</label>
                 <select id="ch-subject" required></select>
@@ -123,12 +501,25 @@
                   </select>
                 </div>
               </div>
-              <div class="inline-2">
+              <div class="inline-3">
                 <div><label>Nomor Bab</label><input type="number" id="ch-num" value="1" min="1" required></div>
                 <div><label>Judul Bab</label><input type="text" id="ch-title" placeholder="Bab 1: ..." required></div>
+                <div class="checkbox-align"><label class="check-inline"><input type="checkbox" id="ch-active" checked> Aktif</label></div>
               </div>
-              <button type="submit" class="btn btn-primary">Simpan Bab</button>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Simpan Bab</button>
+                <button type="button" id="btn-ch-reset" class="btn btn-outline">Reset</button>
+              </div>
             </form>
+            <div class="filter-bar">
+              <select id="filter-ch-subject"><option value="">Semua Mapel</option></select>
+              <select id="filter-ch-sem">
+                <option value="">Semua Sem</option>
+                <option value="1">Sem 1</option>
+                <option value="2">Sem 2</option>
+              </select>
+              <button type="button" id="btn-filter-ch" class="btn btn-outline btn-sm">Filter</button>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>Mapel</th><th>Sem / Periode</th><th>Bab</th><th>Soal</th><th>Aksi</th></tr></thead>
@@ -139,8 +530,9 @@
         </div>
       </section>
 
-      <!-- TAB 3: BANK SOAL & AUTO-IMAGE UPLOAD -->
+      <!-- MODUL 6: BANK SOAL DATA QUIZ -->
       <section id="tab-questions" class="tab-panel hidden">
+        <h2>6. Modul Pengelolaan Bank Soal Data Quiz</h2>
         <div class="card">
           <h3 id="q-form-title">Tambah Soal Baru</h3>
           <form id="form-question" class="grid-form">
@@ -176,15 +568,20 @@
               <div><label>Poin</label><input type="number" id="q-points" value="100" min="10"></div>
             </div>
             <div class="upload-row">
-              <div>
-                <label>Gambar Soal Opsional (Auto-Optimize ke .jpg maks 600px untuk iPad 1)</label>
+              <div style="flex:1;min-width:220px;">
+                <label>Unggah Gambar Baru (Auto-Optimize ke .jpg maks 600px untuk iPad 1)</label>
                 <input type="file" id="q-image-file" accept=".jpg,.jpeg,.png,.webp">
+              </div>
+              <div style="flex:1;min-width:220px;">
+                <label>Atau Pilih dari Galeri Gambar Bawaan (/quiz/img/)</label>
+                <select id="q-image-gallery"><option value="">-- Tanpa / Pilih Gambar Bawaan --</option></select>
                 <input type="hidden" id="q-image-url">
               </div>
               <div id="q-image-preview" class="img-preview hidden"></div>
             </div>
             <div class="btn-row">
-              <button type="submit" class="btn btn-primary">Simpan Soal</button>
+              <button type="submit" class="btn btn-primary" id="btn-q-save">Simpan Soal</button>
+              <button type="button" id="btn-q-clear-img" class="btn btn-outline btn-sm">Hapus Gambar</button>
               <button type="button" id="btn-q-reset" class="btn btn-outline">Reset Form</button>
             </div>
           </form>
@@ -193,123 +590,26 @@
         <div class="card">
           <div class="filter-bar">
             <select id="filter-q-subject"><option value="">Semua Mapel</option></select>
+            <select id="filter-q-chapter"><option value="">Semua Bab</option></select>
             <select id="filter-q-type">
               <option value="">Semua Tipe</option>
               <option value="multiple_choice">Pilihan Ganda</option>
               <option value="true_false">Benar / Salah</option>
               <option value="essay">Esai</option>
             </select>
+            <select id="filter-q-img">
+              <option value="">Semua Gambar</option>
+              <option value="yes">Bergambar Saja</option>
+              <option value="no">Tanpa Gambar</option>
+            </select>
             <input type="text" id="filter-q-search" placeholder="Cari teks pertanyaan...">
             <button type="button" id="btn-filter-q" class="btn btn-primary btn-sm">Filter</button>
+            <span id="q-count-badge" class="pill pill-info" style="margin-left:auto;">0 soal</span>
           </div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>ID</th><th>Jenjang / Mapel / Bab</th><th>Tipe</th><th>Pertanyaan</th><th>Gambar</th><th>Aksi</th></tr></thead>
               <tbody id="tbody-questions"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 4: WIZARD IMPORT & EXPORT (CSV / EXCEL / ZIP) -->
-      <section id="tab-import" class="tab-panel hidden">
-        <div class="two-col">
-          <div class="card">
-            <h3>1. Unduh Template &amp; Upload File Import</h3>
-            <p class="muted">Mendukung <strong>Excel (.xlsx)</strong>, <strong>CSV (.csv — koma &amp; titik koma)</strong>, dan <strong>paket ZIP (.zip)</strong> berisi spreadsheet + folder gambar.</p>
-            <div class="btn-row">
-              <button type="button" id="btn-dl-xlsx" class="btn btn-success btn-sm">Unduh Template .xlsx</button>
-              <button type="button" id="btn-dl-csv" class="btn btn-outline btn-sm">Unduh Template .csv</button>
-            </div>
-            <hr>
-            <form id="form-import-preview" class="grid-form">
-              <div>
-                <label>Target Mapel (Opsional — jika dikosongkan di file)</label>
-                <select id="imp-target-subject"><option value="">Ikuti kolom di file</option></select>
-              </div>
-              <div>
-                <label>Target Bab (Opsional)</label>
-                <select id="imp-target-chapter"><option value="">Ikuti kolom di file</option></select>
-              </div>
-              <div>
-                <label>Pilih File (.xlsx / .csv / .zip)</label>
-                <input type="file" id="imp-file" accept=".xlsx,.csv,.zip" required>
-              </div>
-              <button type="submit" class="btn btn-primary">Upload &amp; Preview Validasi</button>
-            </form>
-          </div>
-
-          <div class="card">
-            <h3>Export Bank Soal &amp; Rekap Siswa</h3>
-            <p class="muted">File hasil export sudah dilindungi dari <em>Formula Injection</em> dan kolom soalnya siap diedit ulang lalu di-reimport.</p>
-            <div class="btn-row">
-              <button type="button" id="btn-exp-q-xlsx" class="btn btn-primary btn-sm">Export Bank Soal (.xlsx)</button>
-              <button type="button" id="btn-exp-q-csv" class="btn btn-outline btn-sm">Export Bank Soal (.csv)</button>
-            </div>
-            <div class="btn-row" style="margin-top: 10px;">
-              <button type="button" id="btn-exp-s-xlsx" class="btn btn-success btn-sm">Export Rekap Siswa (.xlsx)</button>
-              <button type="button" id="btn-exp-s-csv" class="btn btn-outline btn-sm">Export Rekap Siswa (.csv)</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Hasil Dry-Run Preview -->
-        <div id="import-preview-card" class="card hidden">
-          <h3>2. Laporan Pratinjau Validasi (Dry-Run)</h3>
-          <div id="imp-summary" class="summary-pills"></div>
-          <div class="filter-bar">
-            <label>Kebijakan Error:
-              <select id="imp-error-policy">
-                <option value="all_or_nothing">Batalkan Semua jika ada Error (All-or-Nothing)</option>
-                <option value="skip_invalid">Impor Baris Valid Saja (Skip Invalid)</option>
-              </select>
-            </label>
-            <label>Duplikat:
-              <select id="imp-dup-policy">
-                <option value="skip">Lewati Duplikat</option>
-                <option value="upsert">Timpa / Upsert berdasarkan ID</option>
-                <option value="insert_all">Tambahkan Semua</option>
-              </select>
-            </label>
-            <button type="button" id="btn-commit-import" class="btn btn-success">Konfirmasi &amp; Simpan ke Database</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Baris</th><th>Status</th><th>Jenjang / Mapel / Bab</th><th>Tipe</th><th>Pertanyaan</th><th>Keterangan</th></tr></thead>
-              <tbody id="tbody-import-preview"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 5: DATA SISWA & REKAP BINTANG -->
-      <section id="tab-students" class="tab-panel hidden">
-        <div class="card">
-          <div class="filter-bar">
-            <select id="filter-st-level">
-              <option value="">Semua Jenjang</option>
-              <option value="SD">SD</option>
-              <option value="SMP">SMP</option>
-              <option value="SMA">SMA</option>
-            </select>
-            <input type="text" id="filter-st-search" placeholder="Cari nama, email, atau sekolah...">
-            <button type="button" id="btn-filter-st" class="btn btn-primary btn-sm">Cari</button>
-            <button type="button" id="btn-reset-scores" class="btn btn-danger btn-sm" style="margin-left:auto;">Reset Semua Skor</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Nama Siswa</th>
-                  <th>Kontak (Email / Telp)</th>
-                  <th>Jenjang &amp; Kelas</th>
-                  <th>Sekolah &amp; Wali Kelas</th>
-                  <th>Nyawa</th>
-                  <th>Bintang &amp; Skor</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-students"></tbody>
             </table>
           </div>
         </div>

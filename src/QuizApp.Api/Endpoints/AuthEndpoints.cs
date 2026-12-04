@@ -15,8 +15,11 @@ public static class AuthEndpoints
         app.MapPut("/quiz/api/profile/school", UpdateSchoolProfile);
     }
 
-    private static IResult Register(RegisterRequest req, Db db, TokenService tokens, IClock clock)
+    private static IResult Register(HttpRequest httpReq, RegisterRequest req, Db db, TokenService tokens, IClock clock)
     {
+        if (!AppSettingsService.GetBool(db, "allow_registration", true))
+            return Results.Json(new { error = "Pendaftaran akun baru sedang ditutup sementara oleh Admin." }, statusCode: 403);
+
         var fullName = (req.FullName ?? "").Trim();
         var email = (req.Email ?? "").Trim().ToLowerInvariant();
         var phone = AuthHelper.NormalizePhone(req.Phone);
@@ -60,6 +63,8 @@ public static class AuthEndpoints
 
         var token = tokens.Issue("student", userId, now);
         var profile = AuthHelper.LoadProfileDto(conn, userId, now);
+        AuditService.Log(db, httpReq, $"student:{email}", "USERS", "REGISTER", "user", userId.ToString(),
+            $"Siswa baru mendaftar: {fullName} ({level})", null, now);
 
         return Results.Ok(new
         {

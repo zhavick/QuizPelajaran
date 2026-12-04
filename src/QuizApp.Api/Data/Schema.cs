@@ -102,11 +102,34 @@ public static class Schema
             FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS ix_scores_user ON scores(user_id);
+
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            description TEXT NULL,
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            actor TEXT NOT NULL,
+            module TEXT NOT NULL,
+            action TEXT NOT NULL,
+            entity_type TEXT NULL,
+            entity_id TEXT NULL,
+            summary TEXT NOT NULL,
+            details_json TEXT NULL,
+            ip_address TEXT NULL,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+        );
+        CREATE INDEX IF NOT EXISTS ix_audit_created ON audit_logs(created_at DESC);
+        CREATE INDEX IF NOT EXISTS ix_audit_module ON audit_logs(module);
         """;
 
     public static void Ensure(Db db)
     {
         using var conn = db.Open();
         conn.Exec(Sql);
+        QuizApp.Api.Services.AppSettingsService.EnsureDefaults(conn);
     }
 }

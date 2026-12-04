@@ -215,3 +215,29 @@
 - [x] UI menu mata pelajaran memisahkan Semester Ganjil dan Genap dengan rapi.
 - [x] Filter kelas dropdown berfungsi mulus tanpa duplikasi nama mapel.
 - [x] 54/54 pengujian unit test dan integrasi lolos (Passed).
+
+---
+
+## Fase 9 — Pengembangan Kelas 2 Lengkap (14 Mapel), Soal Bergambar, & 6 Modul Panel Admin
+**Tujuan:** Melengkapi seluruh mata pelajaran SD Kelas 2 beserta 3 mapel tambahan khas SDIT, memperkaya seluruh mata pelajaran dengan soal bergambar ramah iPad 1, dan menghadirkan 6 modul administrasi terpadu di `/quiz/admin`.
+
+### Langkah Pengerjaan
+1. **Bank Soal Lengkap Kelas 1–3 & Mapel Tambahan (2.960 Soal Seeding):**
+   * Penambahan 4 mapel inti (*Bahasa Arab*, *Seni Rupa*, *Bahasa Inggris*, *PJOK*) + 3 mapel tambahan SDIT Kelas 2 (*Aqidah Akhlak*, *Al-Qur'an Hadits*, *Informatika/TIK*).
+   * Total 14 mapel di Kelas 2 (`56 bab`, `1.120 soal`), seluruhnya memiliki 1–3 soal bergambar per bab (`42 gambar .jpg` maks lebar `600px` di `wwwroot/quiz/img/`).
+   * Penambahan tombol **Lanjut Sesi Berikutnya** di layar evaluasi kuis untuk bab berikutnya yang belum tuntas pada mata pelajaran yang sama.
+2. **Skema SQLite Diperluas Menjadi 9 Tabel (`Schema.cs`):**
+   * Penambahan tabel `app_settings` (`key`, `value`, `updated_at`) beserta inisialisasi default oleh `AppSettingsService`.
+   * Penambahan tabel `audit_logs` (`created_at`, `actor`, `module`, `action`, `entity_type`, `entity_id`, `summary`, `details`, `ip_address`) beserta helper pencatatan `AuditService`.
+3. **6 Modul Admin Terpadu (`AdminEndpoints.cs` + `wwwroot/quiz/admin/`):**
+   * **Modul 1 — Pengelolaan User:** CRUD user lengkap, filter jenjang/kelas/pencarian, reset password, reset nyawa, reset progres/skor, serta kompatibilitas mundur rute `/students`.
+   * **Modul 2 — Audit Trail:** Riwayat aktivitas admin & pendaftaran user dengan filter modul/aksi/pencarian, export `.csv`, dan hapus log lama.
+   * **Modul 3 — Konfigurasi Aplikasi:** Kelola `app_settings` (termasuk enforcement runtime `allow_registration` pada `AuthEndpoints.cs`), ubah password admin berbasis PBKDF2, dan panel informasi sistem.
+   * **Modul 4 — Import & Export:** Unduh template `.xlsx`/`.csv`, preview & commit 2-tahap (`.xlsx`/`.csv`/`.zip`), export bank soal (per mapel / semua), export rekap nilai siswa, dan export audit trail.
+   * **Modul 5 — Pengelolaan Master Data Quiz:** CRUD & toggle aktif/nonaktif untuk Kategori/Jenjang, Mata Pelajaran (`essay_mode`, `grade_level`), dan Bab Semester (`semester`, `semester_period`).
+   * **Modul 6 — Pengelolaan Bank Soal Data Quiz:** Create/Edit/Delete soal PG/BS/Esai, filter lanjutan (jenjang, mapel, bab, tipe, status gambar, pencarian), auto-upload `.jpg` 600px, serta pemilih **Galeri Gambar Bawaan** (`GET /quiz/api/admin/images`).
+
+### Checklist Selesai Fase 9
+- [x] 9 tabel SQLite (`app_settings`, `audit_logs`, `categories`, `chapters`, `questions`, `scores`, `subjects`, `user_progress`, `users`) terverifikasi di `Phase1DatabaseTests`.
+- [x] Seluruh 6 modul Admin teruji End-to-End di `Phase7EndToEndHttpTests`.
+- [x] Seluruh 57/57 pengujian unit, legacy audit iPad 1, dan integrasi lolos (`Passed`).
