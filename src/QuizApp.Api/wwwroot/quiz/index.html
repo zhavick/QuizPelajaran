@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>Petualangan Kuis Pintar - SDIT Darul Hikmah</title>
-  <link rel="stylesheet" href="/quiz/css/style.css">
+  <link rel="stylesheet" href="/quiz/css/style.css?v=20261204">
 </head>
 <body class="theme-sd">
   <div id="app-shell" class="app-shell">
@@ -52,7 +52,7 @@
         </div>
 
         <div class="mode-choice-grid clearfix">
-          <div class="mode-card mode-card-umum">
+          <div class="mode-card mode-card-umum" onclick="QuizAuth.selectAccessMode('UMUM')" style="cursor:pointer;">
             <div class="mode-icon">&#127760;</div>
             <h2 class="mode-title">1. Akses Ilmu Umum</h2>
             <p class="mode-desc">Kuis pengetahuan umum Nusantara &amp; Dunia, Sains Populer, Sejarah, Geografi, Logika TPA, Literasi Digital, dan Wawasan Kebangsaan untuk semua usia.</p>
@@ -61,10 +61,10 @@
               <span class="pill pill-green">Statistik Nilai</span>
               <span class="pill pill-purple">List Kategori</span>
             </div>
-            <button type="button" id="btn-choose-umum" class="btn btn-purple btn-lg btn-block" onclick="QuizAuth.selectAccessMode('UMUM')">PILIH ILMU UMUM &raquo;</button>
+            <button type="button" id="btn-choose-umum" class="btn btn-purple btn-lg btn-block" onclick="if(event && event.stopPropagation) event.stopPropagation(); QuizAuth.selectAccessMode('UMUM');">PILIH ILMU UMUM &raquo;</button>
           </div>
 
-          <div class="mode-card mode-card-school">
+          <div class="mode-card mode-card-school" onclick="QuizAuth.selectAccessMode('SCHOOL')" style="cursor:pointer;">
             <div class="mode-icon">&#127979;</div>
             <h2 class="mode-title">2. Pelajaran Berdasarkan Kelas</h2>
             <p class="mode-desc">Kurikulum mata pelajaran sekolah lengkap SD (Kelas 1&ndash;6), SMP (Kelas 7&ndash;9), dan SMA (Kelas 10&ndash;12) per semester dengan kenaikan jenjang otomatis saat lulus.</p>
@@ -73,7 +73,7 @@
               <span class="pill pill-green">Per Semester</span>
               <span class="pill pill-purple">Naik Jenjang</span>
             </div>
-            <button type="button" id="btn-choose-school" class="btn btn-orange btn-lg btn-block" onclick="QuizAuth.selectAccessMode('SCHOOL')">PILIH PELAJARAN KELAS &raquo;</button>
+            <button type="button" id="btn-choose-school" class="btn btn-orange btn-lg btn-block" onclick="if(event && event.stopPropagation) event.stopPropagation(); QuizAuth.selectAccessMode('SCHOOL');">PILIH PELAJARAN KELAS &raquo;</button>
           </div>
         </div>
 
@@ -474,11 +474,11 @@
   </div>
 
   <!-- Pure ES5 Scripts (Kompatibel iPad 1 Safari iOS 5.1.1) -->
-  <script src="/quiz/js/api.js"></script>
-  <script src="/quiz/js/auth.js"></script>
-  <script src="/quiz/js/menu.js"></script>
-  <script src="/quiz/js/game.js"></script>
-  <script src="/quiz/js/hall-of-fame.js"></script>
-  <script src="/quiz/js/app.js"></script>
+  <script src="/quiz/js/api.js?v=20261204"></script>
+  <script src="/quiz/js/auth.js?v=20261204"></script>
+  <script src="/quiz/js/menu.js?v=20261204"></script>
+  <script src="/quiz/js/game.js?v=20261204"></script>
+  <script src="/quiz/js/hall-of-fame.js?v=20261204"></script>
+  <script src="/quiz/js/app.js?v=20261204"></script>
 </body>
 </html>
