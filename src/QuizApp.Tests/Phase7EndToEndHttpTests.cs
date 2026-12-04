@@ -405,11 +405,11 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         var ovAdmin = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/overview");
         var dbStats = ovAdmin.GetProperty("databaseStats");
         Assert.Equal("SQLite", dbStats.GetProperty("engine").GetString());
-        Assert.Equal(9, dbStats.GetProperty("totalTables").GetInt32());
-        Assert.Equal(9, dbStats.GetProperty("tables").GetArrayLength());
+        Assert.Equal(10, dbStats.GetProperty("totalTables").GetInt32());
+        Assert.Equal(10, dbStats.GetProperty("tables").GetArrayLength());
         Assert.True(dbStats.GetProperty("totalRows").GetInt64() > 0);
         var dbStatsStandalone = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/database/stats");
-        Assert.Equal(9, dbStatsStandalone.GetProperty("totalTables").GetInt32());
+        Assert.Equal(10, dbStatsStandalone.GetProperty("totalTables").GetInt32());
 
         // 12g. Halaman HTML Admin memiliki ke-6 modul navigasi, chart audit, DB stats, TabPage Master Data & pagination universal
         var adminPageHtml = await _http.GetStringAsync("/quiz/admin/");
@@ -431,6 +431,84 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         {
             Assert.Contains($"id=\"{pgId}\"", adminPageHtml);
         }
+
+        // 13. Alur Ilmu Umum (UMUM): daftar langsung aktif -> Dashboard Aturan, Statistik & 6 Kategori (240 soal)
+        var regUmumRes = await _http.PostAsJsonAsync("/quiz/api/auth/register", new
+        {
+            fullName = "Peserta Ilmu Umum",
+            phone = "081900001234",
+            email = "umum.e2e@example.com",
+            password = "password123",
+            educationLevel = "UMUM",
+            gradeLevel = 0
+        });
+        Assert.Equal(HttpStatusCode.OK, regUmumRes.StatusCode);
+        var regUmumJson = await regUmumRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(regUmumJson.GetProperty("user").GetProperty("profileCompleted").GetBoolean());
+        var umumToken = regUmumJson.GetProperty("token").GetString()!;
+
+        using var umumHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = _http.BaseAddress };
+        umumHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", umumToken);
+
+        var umumDash = await umumHttp.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=0");
+        Assert.Equal("UMUM", umumDash.GetProperty("level").GetString());
+        Assert.True(umumDash.GetProperty("subjects").GetArrayLength() >= 6);
+        Assert.True(umumDash.GetProperty("rules").GetProperty("items").GetArrayLength() >= 3);
+        Assert.Equal(0, umumDash.GetProperty("userStats").GetProperty("totalPlays").GetInt64());
+
+        // Halaman klien game memiliki 2 pilihan awal (UMUM vs Sekolah), Dashboard Ilmu Umum, dan Form Kelulusan
+        var gameHtml = await _http.GetStringAsync("/quiz/");
+        Assert.Contains("id=\"mode-choice-panel\"", gameHtml);
+        Assert.Contains("id=\"view-umum-dashboard\"", gameHtml);
+        Assert.Contains("id=\"view-graduate\"", gameHtml);
+
+        // 14. Informasi Kelulusan & Kenaikan Jenjang Otomatis (SD Kelas 6 -> SMP Kelas 7 -> ... -> SMA Kelas 12 -> UMUM)
+        var regGradRes = await _http.PostAsJsonAsync("/quiz/api/auth/register", new
+        {
+            fullName = "Raka Lulus SD",
+            phone = "081900009876",
+            email = "raka.lulus@example.com",
+            password = "password123",
+            educationLevel = "SD",
+            gradeLevel = 6
+        });
+        Assert.Equal(HttpStatusCode.OK, regGradRes.StatusCode);
+        var gradToken = (await regGradRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+
+        using var gradHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = _http.BaseAddress };
+        gradHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", gradToken);
+
+        var profGradRes = await gradHttp.PutAsJsonAsync("/quiz/api/profile/school", new
+        {
+            schoolName = "SDIT Darul Hikmah",
+            gradeLevel = 6,
+            homeroomTeacher = "Pak Ahmad"
+        });
+        Assert.Equal(HttpStatusCode.OK, profGradRes.StatusCode);
+
+        // Laporkan kelulusan SD Kelas 6 -> otomatis naik ke SMP Kelas 7!
+        var promoteRes = await gradHttp.PostAsJsonAsync("/quiz/api/profile/graduate", new
+        {
+            academicYear = "2025/2026",
+            note = "Lulus Ujian Akhir SDIT Darul Hikmah",
+            newSchoolName = "SMPIT Darul Hikmah",
+            newHomeroomTeacher = "Ibu Sari"
+        });
+        Assert.Equal(HttpStatusCode.OK, promoteRes.StatusCode);
+        var promoteJson = await promoteRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("SD", promoteJson.GetProperty("previousLevel").GetString());
+        Assert.Equal(6, promoteJson.GetProperty("previousGrade").GetInt32());
+        Assert.Equal("SMP", promoteJson.GetProperty("newLevel").GetString());
+        Assert.Equal(7, promoteJson.GetProperty("newGrade").GetInt32());
+        Assert.True(promoteJson.GetProperty("changedLevel").GetBoolean());
+        Assert.Equal("SMP", promoteJson.GetProperty("user").GetProperty("educationLevel").GetString());
+        Assert.Equal(7, promoteJson.GetProperty("user").GetProperty("gradeLevel").GetInt32());
+        Assert.Equal(1, promoteJson.GetProperty("graduationHistory").GetArrayLength());
+
+        // Verifikasi kini siswa dapat mengakses daftar mapel SMP
+        var smpSubjects = await gradHttp.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=7");
+        Assert.Equal("SMP", smpSubjects.GetProperty("level").GetString());
+        Assert.True(smpSubjects.GetProperty("subjects").GetArrayLength() >= 1);
     }
 
     private static int GetFreePort()

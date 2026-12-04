@@ -12,7 +12,9 @@ public static class AuthEndpoints
         app.MapPost("/quiz/api/auth/register", Register);
         app.MapPost("/quiz/api/auth/login", Login);
         app.MapGet("/quiz/api/profile", GetProfile);
+        app.MapGet("/quiz/api/profile/stats", GetProfileStats);
         app.MapPut("/quiz/api/profile/school", UpdateSchoolProfile);
+        app.MapPost("/quiz/api/profile/graduate", ReportGraduation);
     }
 
     private static IResult Register(HttpRequest httpReq, RegisterRequest req, Db db, TokenService tokens, IClock clock)
@@ -35,7 +37,12 @@ public static class AuthEndpoints
         if (password.Length < 6)
             return Results.BadRequest(new { error = "Password minimal 6 karakter." });
         if (!LevelRules.IsValidLevel(level))
-            return Results.BadRequest(new { error = "Jenjang harus dipilih: SD, SMP, atau SMA." });
+            return Results.BadRequest(new { error = "Jenjang harus dipilih: SD, SMP, SMA, atau UMUM." });
+
+        var isGeneral = LevelRules.IsGeneralLevel(level);
+        int? gradeLevel = isGeneral ? 0 : req.GradeLevel;
+        var profileCompleted = isGeneral ? 1 : 0;
+        var schoolName = isGeneral ? "Ilmu Umum" : null;
 
         using var conn = db.Open();
         var existingEmail = conn.Scalar<long>("SELECT COUNT(1) FROM users WHERE email=@email", new { email });
@@ -51,10 +58,10 @@ public static class AuthEndpoints
         {
             userId = conn.Insert(
                 """
-                INSERT INTO users (full_name, phone, email, password_hash, education_level, grade_level, profile_completed, lives, lives_updated_at, created_at)
-                VALUES (@fullName, @phone, @email, @hash, @level, @gradeLevel, 0, 5, @nowStr, @nowStr)
+                INSERT INTO users (full_name, phone, email, password_hash, education_level, school_name, grade_level, profile_completed, lives, lives_updated_at, created_at)
+                VALUES (@fullName, @phone, @email, @hash, @level, @schoolName, @gradeLevel, @profileCompleted, 5, @nowStr, @nowStr)
                 """,
-                new { fullName, phone, email, hash, level, gradeLevel = req.GradeLevel, nowStr });
+                new { fullName, phone, email, hash, level, schoolName, gradeLevel, profileCompleted, nowStr });
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
         {
@@ -64,13 +71,15 @@ public static class AuthEndpoints
         var token = tokens.Issue("student", userId, now);
         var profile = AuthHelper.LoadProfileDto(conn, userId, now);
         AuditService.Log(db, httpReq, $"student:{email}", "USERS", "REGISTER", "user", userId.ToString(),
-            $"Siswa baru mendaftar: {fullName} ({level})", null, now);
+            $"Pengguna baru mendaftar: {fullName} ({level})", null, now);
 
         return Results.Ok(new
         {
             token,
             user = profile,
-            message = "Pendaftaran berhasil! Lanjutkan mengisi data sekolah, kelas, dan wali kelas."
+            message = isGeneral
+                ? "Pendaftaran akun Ilmu Umum berhasil! Selamat datang di Dashboard Ilmu Umum."
+                : "Pendaftaran berhasil! Lanjutkan mengisi data sekolah, kelas, dan wali kelas."
         });
     }
 
@@ -111,6 +120,40 @@ public static class AuthEndpoints
         if (err != null) return err;
 
         return Results.Ok(new { user = AuthHelper.ToProfileDto(user!, clock.UtcNow) });
+    }
+
+    private static IResult GetProfileStats(HttpRequest httpReq, Db db, TokenService tokens, IClock clock)
+    {
+        var (user, err) = AuthHelper.RequireStudent(httpReq, db, tokens);
+        if (err != null) return err;
+
+        using var conn = db.Open();
+        var userId = user!.L("id");
+        var level = user!.S("education_level");
+        int? grade = user!.TryGetValue("grade_level", out var gv) && gv != null && gv != DBNull.Value
+            ? Convert.ToInt32(gv)
+            : null;
+
+        var stats = BuildUserStats(conn, userId, level);
+        var rules = BuildGameRules(db);
+        var promo = LevelRules.ComputeNextPromotion(level, grade);
+        var history = LoadGraduationHistory(conn, userId);
+
+        return Results.Ok(new
+        {
+            user = AuthHelper.ToProfileDto(user, clock.UtcNow),
+            stats,
+            rules,
+            nextPromotion = new
+            {
+                canPromote = promo.CanPromote,
+                nextLevel = promo.NextLevel,
+                nextGrade = promo.NextGrade,
+                changedLevel = promo.ChangedLevel,
+                previewMessage = promo.Message
+            },
+            graduationHistory = history
+        });
     }
 
     private static IResult UpdateSchoolProfile(
@@ -157,5 +200,205 @@ public static class AuthEndpoints
             levelAdjusted = adjusted,
             adjustmentMessage = adjustMessage
         });
+    }
+
+    private static IResult ReportGraduation(
+        HttpRequest httpReq,
+        GraduationReportRequest body,
+        Db db,
+        TokenService tokens,
+        IClock clock)
+    {
+        var (user, err) = AuthHelper.RequireStudent(httpReq, db, tokens, requireCompletedProfile: true);
+        if (err != null) return err;
+
+        var userId = user!.L("id");
+        var email = user!.S("email");
+        var fullName = user!.S("full_name");
+        var fromLevel = user!.S("education_level");
+        int? fromGrade = user!.TryGetValue("grade_level", out var gv) && gv != null && gv != DBNull.Value
+            ? Convert.ToInt32(gv)
+            : null;
+
+        var promo = LevelRules.ComputeNextPromotion(fromLevel, fromGrade);
+        if (!promo.CanPromote)
+            return Results.BadRequest(new { error = promo.Message });
+
+        var academicYear = (body.AcademicYear ?? "").Trim();
+        var note = (body.Note ?? "").Trim();
+        var newSchool = (body.NewSchoolName ?? "").Trim();
+        var newTeacher = (body.NewHomeroomTeacher ?? "").Trim();
+        var now = clock.UtcNow;
+        var nowStr = LifeService.Format(now);
+
+        var finalSchool = !string.IsNullOrEmpty(newSchool)
+            ? newSchool
+            : (LevelRules.IsGeneralLevel(promo.NextLevel) ? "Lulusan SMA (Ilmu Umum)" : user.SN("school_name"));
+        var finalTeacher = !string.IsNullOrEmpty(newTeacher)
+            ? newTeacher
+            : (LevelRules.IsGeneralLevel(promo.NextLevel) ? null : user.SN("homeroom_teacher"));
+
+        using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
+
+        conn.Exec(
+            """
+            UPDATE users
+            SET education_level=@nextLevel,
+                grade_level=@nextGrade,
+                school_name=@finalSchool,
+                homeroom_teacher=@finalTeacher,
+                profile_completed=1
+            WHERE id=@userId
+            """,
+            new
+            {
+                nextLevel = promo.NextLevel,
+                nextGrade = promo.NextGrade,
+                finalSchool,
+                finalTeacher,
+                userId
+            }, tx);
+
+        conn.Exec(
+            """
+            INSERT INTO user_graduations (user_id, from_level, from_grade, to_level, to_grade, academic_year, note, graduated_at)
+            VALUES (@userId, @fromLevel, @fromGrade, @toLevel, @toGrade, @academicYear, @note, @nowStr)
+            """,
+            new
+            {
+                userId,
+                fromLevel,
+                fromGrade,
+                toLevel = promo.NextLevel,
+                toGrade = promo.NextGrade,
+                academicYear = string.IsNullOrEmpty(academicYear) ? null : academicYear,
+                note = string.IsNullOrEmpty(note) ? null : note,
+                nowStr
+            }, tx);
+
+        tx.Commit();
+
+        AuditService.Log(db, httpReq, $"student:{email}", "USERS", "GRADUATE", "user", userId.ToString(),
+            $"Kelulusan & kenaikan jenjang {fullName}: {fromLevel} Kls {fromGrade?.ToString() ?? "*"} -> {promo.NextLevel} Kls {promo.NextGrade}" +
+            (string.IsNullOrEmpty(academicYear) ? "" : $" (TA {academicYear})"),
+            null, now);
+
+        var updatedProfile = AuthHelper.LoadProfileDto(conn, userId, now);
+        var history = LoadGraduationHistory(conn, userId);
+
+        return Results.Ok(new
+        {
+            user = updatedProfile,
+            previousLevel = fromLevel,
+            previousGrade = fromGrade ?? 0,
+            newLevel = promo.NextLevel,
+            newGrade = promo.NextGrade,
+            changedLevel = promo.ChangedLevel,
+            message = promo.Message,
+            graduationHistory = history
+        });
+    }
+
+    internal static object BuildUserStats(SqliteConnection conn, long userId, string level)
+    {
+        var prog = conn.QueryOne(
+            """
+            SELECT
+                COUNT(1) AS completed_chapters,
+                COALESCE(SUM(best_stars), 0) AS total_stars,
+                COALESCE(SUM(best_score), 0) AS total_score
+            FROM user_progress
+            WHERE user_id = @userId AND is_completed = 1
+            """, new { userId });
+
+        var sc = conn.QueryOne(
+            """
+            SELECT
+                COUNT(1) AS total_plays,
+                COALESCE(AVG(total_score), 0) AS avg_score,
+                COALESCE(MAX(total_score), 0) AS best_session_score,
+                COALESCE(SUM(correct_pg), 0) AS total_correct_pg,
+                COALESCE(SUM(correct_essay), 0) AS total_correct_essay
+            FROM scores
+            WHERE user_id = @userId
+            """, new { userId });
+
+        var totalCategories = conn.Scalar<long>(
+            """
+            SELECT COUNT(1)
+            FROM subjects s
+            JOIN categories c ON c.id = s.category_id
+            WHERE c.name = @level AND s.is_active = 1
+            """, new { level });
+
+        var avgRaw = sc != null && sc.TryGetValue("avg_score", out var av) && av != null && av != DBNull.Value
+            ? Convert.ToDouble(av)
+            : 0.0;
+
+        return new
+        {
+            totalPlays = sc?.L("total_plays") ?? 0,
+            totalStars = prog?.L("total_stars") ?? 0,
+            totalScore = prog?.L("total_score") ?? 0,
+            averageScore = Math.Round(avgRaw, 1),
+            bestSessionScore = sc?.L("best_session_score") ?? 0,
+            completedChapters = prog?.L("completed_chapters") ?? 0,
+            totalCategories,
+            totalCorrectPg = sc?.L("total_correct_pg") ?? 0,
+            totalCorrectEssay = sc?.L("total_correct_essay") ?? 0
+        };
+    }
+
+    internal static object BuildGameRules(Db db)
+    {
+        var maxLives = AppSettingsService.GetInt(db, "max_lives", 5);
+        var recoveryMinutes = AppSettingsService.GetInt(db, "life_recovery_minutes", 60);
+        var pgPoints = AppSettingsService.GetInt(db, "default_pg_points", 100);
+        var essayPoints = AppSettingsService.GetInt(db, "default_essay_points", 150);
+
+        return new
+        {
+            maxLives,
+            recoveryMinutesPerLife = recoveryMinutes,
+            fullRecoveryMinutes = maxLives * recoveryMinutes,
+            pgPoints,
+            essayPoints,
+            starThresholds = new[]
+            {
+                new { stars = 3, label = "Nilai >= 85% (Sangat Baik)" },
+                new { stars = 2, label = "Nilai 70% - 84% (Baik)" },
+                new { stars = 1, label = "Nilai 50% - 69% (Cukup)" }
+            },
+            items = new[]
+            {
+                $"Setiap akun memiliki {maxLives} Nyawa Global. Salah menjawab mengurangi 1 nyawa dan pulih +1 nyawa setiap {recoveryMinutes} menit.",
+                $"Setiap sesi kategori terdiri dari soal Pilihan Ganda ({pgPoints} poin/soal) dan Esai ({essayPoints} poin/soal) yang diacak otomatis.",
+                "Anti-bocoran kunci: saat jawaban pilihan ganda salah, sistem tidak membocorkan kunci jawaban agar pemain terdorong belajar dan mencoba lagi.",
+                "Raih 1 hingga 3 Bintang per topik (>=50% = 1 Bintang, >=70% = 2 Bintang, >=85% = 3 Bintang); rekor terbaik otomatis tersimpan di statistikmu."
+            }
+        };
+    }
+
+    internal static List<object> LoadGraduationHistory(SqliteConnection conn, long userId)
+    {
+        return conn.Query(
+            """
+            SELECT id, from_level, from_grade, to_level, to_grade, academic_year, note, graduated_at
+            FROM user_graduations
+            WHERE user_id = @userId
+            ORDER BY id DESC
+            LIMIT 20
+            """, new { userId }).Select(r => (object)new
+            {
+                id = r.L("id"),
+                fromLevel = r.S("from_level"),
+                fromGrade = r.I("from_grade"),
+                toLevel = r.S("to_level"),
+                toGrade = r.I("to_grade"),
+                academicYear = r.SN("academic_year"),
+                note = r.SN("note"),
+                graduatedAt = r.S("graduated_at")
+            }).ToList();
     }
 }

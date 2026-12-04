@@ -25,8 +25,8 @@ DatabaseSeeder.Seed(db);
 var imageService = new ImageService(uploadsDir);
 var importExportService = new ImportExportService();
 
-// Auto-seed kurikulum SD Kelas 1–3 dan paket tambahan 4 mapel dari CSV secara idempoten (skip duplikat)
-foreach (var seedFile in new[] { "seed_sd_kelas_1_3.csv", "seed_sd_tambahan.csv" })
+// Auto-seed kurikulum SD Kelas 1–3, paket tambahan 4 mapel, & Ilmu Umum dari CSV secara idempoten (skip duplikat)
+foreach (var seedFile in new[] { "seed_sd_kelas_1_3.csv", "seed_sd_tambahan.csv", "seed_ilmu_umum.csv" })
 {
     var csvPath = Path.Combine(contentRoot, "Data", seedFile);
     if (File.Exists(csvPath))

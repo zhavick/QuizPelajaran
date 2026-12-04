@@ -33,7 +33,7 @@ public class Phase1DatabaseTests : IDisposable
             .ToArray();
 
         Assert.Equal(
-            new[] { "app_settings", "audit_logs", "categories", "chapters", "questions", "scores", "subjects", "user_progress", "users" },
+            new[] { "app_settings", "audit_logs", "categories", "chapters", "questions", "scores", "subjects", "user_graduations", "user_progress", "users" },
             tables);
 
         var fk = conn.Scalar<long>("PRAGMA foreign_keys;");
@@ -100,6 +100,90 @@ public class Phase1DatabaseTests : IDisposable
             """).Select(r => r.S("name")).ToList();
         Assert.True(subjectsWithoutImages.Count == 0,
             "Semua mapel seed harus memiliki contoh soal bergambar. Kosong pada: " + string.Join(", ", subjectsWithoutImages));
+    }
+
+    [Fact]
+    public void LevelRules_PromotesGradesAndGraduatesAcrossLevels()
+    {
+        var sd1 = QuizApp.Api.Services.LevelRules.ComputeNextPromotion("SD", 1);
+        Assert.True(sd1.CanPromote);
+        Assert.Equal("SD", sd1.NextLevel);
+        Assert.Equal(2, sd1.NextGrade);
+        Assert.False(sd1.ChangedLevel);
+
+        var sd6 = QuizApp.Api.Services.LevelRules.ComputeNextPromotion("SD", 6);
+        Assert.True(sd6.CanPromote);
+        Assert.Equal("SMP", sd6.NextLevel);
+        Assert.Equal(7, sd6.NextGrade);
+        Assert.True(sd6.ChangedLevel);
+
+        var smp9 = QuizApp.Api.Services.LevelRules.ComputeNextPromotion("SMP", 9);
+        Assert.True(smp9.CanPromote);
+        Assert.Equal("SMA", smp9.NextLevel);
+        Assert.Equal(10, smp9.NextGrade);
+        Assert.True(smp9.ChangedLevel);
+
+        var sma12 = QuizApp.Api.Services.LevelRules.ComputeNextPromotion("SMA", 12);
+        Assert.True(sma12.CanPromote);
+        Assert.Equal("UMUM", sma12.NextLevel);
+        Assert.Equal(0, sma12.NextGrade);
+        Assert.True(sma12.ChangedLevel);
+
+        var umum = QuizApp.Api.Services.LevelRules.ComputeNextPromotion("UMUM", 0);
+        Assert.False(umum.CanPromote);
+    }
+
+    [Fact]
+    public void Schema_MigratesLegacyUsersTableToSupportUmumAndKuliah_PreservingData()
+    {
+        var legacyPath = Path.Combine(Path.GetTempPath(), $"quizapp_legacy_{Guid.NewGuid():N}.db");
+        try
+        {
+            var legacyDb = new Db(legacyPath);
+            using (var conn = legacyDb.Open())
+            {
+                conn.Exec(
+                    """
+                    CREATE TABLE users (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        full_name TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                        password_hash TEXT NOT NULL,
+                        education_level TEXT NOT NULL CHECK (education_level IN ('SD','SMP','SMA')),
+                        school_name TEXT NULL,
+                        grade_level INTEGER NULL CHECK (grade_level IS NULL OR (grade_level BETWEEN 0 AND 12)),
+                        homeroom_teacher TEXT NULL,
+                        profile_completed INTEGER NOT NULL DEFAULT 0,
+                        lives INTEGER NOT NULL DEFAULT 5 CHECK (lives BETWEEN 0 AND 5),
+                        lives_updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+                        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+                    );
+                    INSERT INTO users (full_name, phone, email, password_hash, education_level, grade_level, profile_completed)
+                    VALUES ('Siswa Lama', '081111111111', 'lama@example.com', 'hash', 'SD', 1, 1);
+                    """);
+            }
+
+            Schema.Ensure(legacyDb);
+
+            using (var conn = legacyDb.Open())
+            {
+                Assert.Equal(1, conn.Scalar<long>("SELECT COUNT(1) FROM users WHERE email='lama@example.com'"));
+                conn.Exec(
+                    """
+                    INSERT INTO users (full_name, phone, email, password_hash, education_level, grade_level, profile_completed)
+                    VALUES ('User Umum Baru', '082222222222', 'umum@example.com', 'hash', 'UMUM', 0, 1);
+                    """);
+                Assert.Equal(2, conn.Scalar<long>("SELECT COUNT(1) FROM users"));
+            }
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (File.Exists(legacyPath)) File.Delete(legacyPath);
+            if (File.Exists(legacyPath + "-wal")) File.Delete(legacyPath + "-wal");
+            if (File.Exists(legacyPath + "-shm")) File.Delete(legacyPath + "-shm");
+        }
     }
 
     private long CountQuestions()

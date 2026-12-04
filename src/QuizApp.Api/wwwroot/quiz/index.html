@@ -40,21 +40,67 @@
     <!-- ==================== NOTIFIKASI BANNER ==================== -->
     <div id="global-alert" class="alert-box hidden"></div>
 
-    <!-- ==================== VIEW 1: WELCOME / DAFTAR / LOGIN ==================== -->
+    <!-- ==================== VIEW 1: PILIHAN AWAL & DAFTAR / LOGIN ==================== -->
     <div id="view-welcome" class="view-panel">
-      <div class="welcome-grid clearfix">
-        <div class="welcome-hero">
+
+      <!-- TAHAP 1: PILIHAN MODE AKSES (ILMU UMUM vs PELAJARAN KELAS) -->
+      <div id="mode-choice-panel">
+        <div class="welcome-hero" style="float:none;width:100%;margin:0 0 16px 0;">
           <div class="mascot-circle">&#127891;</div>
-          <h1 class="hero-title">Petualangan Kuis Pintar SDIT Darul Hikmah!</h1>
-          <p class="hero-subtitle">Halo Sobat Pintar SDIT Darul Hikmah! Ayo daftar atau masuk dulu, pilih mata pelajaran &amp; bab semestermu, kumpulkan <strong>Bintang &#9733;</strong>, dan raih posisi di <strong>Hall of Fame</strong>!</p>
+          <h1 class="hero-title">Selamat Datang di Petualangan Kuis Pintar!</h1>
+          <p class="hero-subtitle">Pilih jenis akses belajar yang ingin kamu mulai terlebih dahulu:</p>
+        </div>
+
+        <div class="mode-choice-grid clearfix">
+          <div class="mode-card mode-card-umum">
+            <div class="mode-icon">&#127760;</div>
+            <h2 class="mode-title">1. Akses Ilmu Umum</h2>
+            <p class="mode-desc">Kuis pengetahuan umum Nusantara &amp; Dunia, Sains Populer, Sejarah, Geografi, Logika TPA, Literasi Digital, dan Wawasan Kebangsaan untuk semua usia.</p>
+            <div class="mode-highlights">
+              <span class="pill pill-yellow">Dashboard Aturan</span>
+              <span class="pill pill-green">Statistik Nilai</span>
+              <span class="pill pill-purple">List Kategori</span>
+            </div>
+            <button type="button" id="btn-choose-umum" class="btn btn-purple btn-lg btn-block" onclick="QuizAuth.selectAccessMode('UMUM')">PILIH ILMU UMUM &raquo;</button>
+          </div>
+
+          <div class="mode-card mode-card-school">
+            <div class="mode-icon">&#127979;</div>
+            <h2 class="mode-title">2. Pelajaran Berdasarkan Kelas</h2>
+            <p class="mode-desc">Kurikulum mata pelajaran sekolah lengkap SD (Kelas 1&ndash;6), SMP (Kelas 7&ndash;9), dan SMA (Kelas 10&ndash;12) per semester dengan kenaikan jenjang otomatis saat lulus.</p>
+            <div class="mode-highlights">
+              <span class="pill pill-yellow">SD / SMP / SMA</span>
+              <span class="pill pill-green">Per Semester</span>
+              <span class="pill pill-purple">Naik Jenjang</span>
+            </div>
+            <button type="button" id="btn-choose-school" class="btn btn-orange btn-lg btn-block" onclick="QuizAuth.selectAccessMode('SCHOOL')">PILIH PELAJARAN KELAS &raquo;</button>
+          </div>
+        </div>
+
+        <div class="mode-login-bar">
+          Sudah pernah mendaftar sebelumnya?
+          <button type="button" id="btn-direct-login" class="btn btn-green btn-sm" onclick="QuizAuth.openLoginDirectly()">Masuk ke Akun Saya &raquo;</button>
+        </div>
+      </div>
+
+      <!-- TAHAP 2: FORM DAFTAR / MASUK -->
+      <div id="auth-form-panel" class="welcome-grid clearfix hidden">
+        <div class="welcome-hero">
+          <div class="mascot-circle" id="auth-hero-icon">&#127891;</div>
+          <h1 class="hero-title" id="auth-hero-title">Daftar &amp; Mulai Belajar!</h1>
+          <p class="hero-subtitle" id="auth-hero-sub">Buat akun baru atau masuk jika sudah terdaftar untuk menyimpan statistik nilai dan progres belajarmu.</p>
           <div class="hero-badges">
             <span class="pill pill-yellow">&#9733; Kumpulkan Bintang</span>
             <span class="pill pill-green">&#10084; 5 Nyawa Global</span>
-            <span class="pill pill-purple">&#127942; Hall of Fame</span>
+            <span class="pill pill-purple">&#128202; Statistik Nilai</span>
+          </div>
+          <div style="margin-top:14px;">
+            <button type="button" id="btn-back-mode" class="btn btn-sky btn-sm" onclick="QuizAuth.backToModeChoice()">&laquo; Ganti Pilihan Awal</button>
           </div>
         </div>
 
         <div class="welcome-form-card">
+          <div id="selected-mode-banner" class="info-banner">Mode Terpilih: Pelajaran Sekolah Berdasarkan Kelas</div>
           <div class="tab-bar clearfix">
             <button type="button" id="tab-register" class="tab-btn tab-active" onclick="QuizAuth.switchTab('register')">Daftar Akun Baru</button>
             <button type="button" id="tab-login" class="tab-btn" onclick="QuizAuth.switchTab('login')">Masuk Akun</button>
@@ -78,25 +124,27 @@
               <label for="reg-password">Password (Minimal 6 karakter)</label>
               <input type="password" id="reg-password" class="form-input" placeholder="Buat password rahasia" required>
             </div>
-            <div class="form-group">
-              <label for="reg-level">Pilih Jenjang Pendidikan</label>
-              <select id="reg-level" class="form-input" onchange="QuizAuth.onRegisterLevelChange()">
-                <option value="SD">SD (Kelas 1 - 6)</option>
-                <option value="SMP">SMP (Kelas 7 - 9)</option>
-                <option value="SMA">SMA (Kelas 10 - 12)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="reg-grade">Pilih Kelas</label>
-              <select id="reg-grade" class="form-input">
-                <option value="*">* (Semua Kelas)</option>
-                <option value="1" selected>Kelas 1</option>
-                <option value="2">Kelas 2</option>
-                <option value="3">Kelas 3</option>
-                <option value="4">Kelas 4</option>
-                <option value="5">Kelas 5</option>
-                <option value="6">Kelas 6</option>
-              </select>
+            <div id="reg-school-fields">
+              <div class="form-group">
+                <label for="reg-level">Pilih Jenjang Pendidikan</label>
+                <select id="reg-level" class="form-input" onchange="QuizAuth.onRegisterLevelChange()">
+                  <option value="SD">SD (Kelas 1 - 6)</option>
+                  <option value="SMP">SMP (Kelas 7 - 9)</option>
+                  <option value="SMA">SMA (Kelas 10 - 12)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="reg-grade">Pilih Kelas</label>
+                <select id="reg-grade" class="form-input">
+                  <option value="*">* (Semua Kelas)</option>
+                  <option value="1" selected>Kelas 1</option>
+                  <option value="2">Kelas 2</option>
+                  <option value="3">Kelas 3</option>
+                  <option value="4">Kelas 4</option>
+                  <option value="5">Kelas 5</option>
+                  <option value="6">Kelas 6</option>
+                </select>
+              </div>
             </div>
             <button type="submit" id="btn-register-submit" class="btn btn-orange btn-lg btn-block">DAFTAR &amp; LANJUTKAN &raquo;</button>
           </form>
@@ -173,7 +221,8 @@
           <p id="menu-greeting-sub">Pilih mata pelajaran dan bab semester yang ingin kamu tuntaskan.</p>
         </div>
         <div class="greeting-right">
-          <button type="button" class="btn btn-gold" onclick="QuizApp.showHallOfFame()">&#127942; Lihat Hall of Fame</button>
+          <button type="button" id="btn-open-graduate" class="btn btn-green" onclick="QuizApp.showGraduate()">&#127891; Lapor Kelulusan / Naik Kelas</button>
+          <button type="button" class="btn btn-gold" onclick="QuizApp.showHallOfFame()">&#127942; Hall of Fame</button>
         </div>
       </div>
 
@@ -214,6 +263,106 @@
           </div>
         </div>
         <div id="chapter-list"></div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3B: DASHBOARD ILMU UMUM ==================== -->
+    <div id="view-umum-dashboard" class="view-panel hidden">
+      <div class="greeting-banner clearfix">
+        <div class="greeting-left">
+          <h2 id="umum-greeting-title">&#127760; Dashboard Ilmu Umum</h2>
+          <p id="umum-greeting-sub">Pelajari aturan main, pantau statistik nilaimu, dan pilih kategori Ilmu Umum di bawah ini.</p>
+        </div>
+      </div>
+
+      <!-- 1. Informasi Aturan Bermain -->
+      <div class="section-box">
+        <h3 class="section-title">&#128220; 1. Informasi Aturan Kuis Ilmu Umum</h3>
+        <ul id="umum-rules-list" class="rules-list">
+          <li>Memuat informasi aturan...</li>
+        </ul>
+      </div>
+
+      <!-- 2. Statistik Nilai Pribadi -->
+      <div class="section-box">
+        <h3 class="section-title">&#128202; 2. Statistik Nilai Kamu</h3>
+        <div class="umum-stats-grid clearfix">
+          <div class="umum-stat-tile tile-gold">
+            <div class="umum-stat-label">Total Bintang</div>
+            <div class="umum-stat-val" id="umum-st-stars">&#9733; 0</div>
+          </div>
+          <div class="umum-stat-tile tile-blue">
+            <div class="umum-stat-label">Total Skor Terbaik</div>
+            <div class="umum-stat-val" id="umum-st-score">0</div>
+          </div>
+          <div class="umum-stat-tile tile-green">
+            <div class="umum-stat-label">Sesi Selesai</div>
+            <div class="umum-stat-val" id="umum-st-plays">0</div>
+          </div>
+          <div class="umum-stat-tile tile-purple">
+            <div class="umum-stat-label">Rata-rata Skor</div>
+            <div class="umum-stat-val" id="umum-st-avg">0</div>
+          </div>
+          <div class="umum-stat-tile tile-orange">
+            <div class="umum-stat-label">Topik Tuntas</div>
+            <div class="umum-stat-val" id="umum-st-done">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. List Kategori Ilmu Umum -->
+      <div class="section-box">
+        <h3 class="section-title">&#128218; 3. List Kategori Ilmu Umum</h3>
+        <div id="umum-category-list" class="subject-grid clearfix"></div>
+      </div>
+
+      <!-- Daftar Topik / Bab dari Kategori Ilmu Umum terpilih -->
+      <div id="umum-chapter-section" class="section-box hidden">
+        <h3 class="section-title" id="umum-selected-cat-title">Pilih Topik Kuis</h3>
+        <div id="umum-chapter-list"></div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3C: INFORMASI KELULUSAN & NAIK JENJANG ==================== -->
+    <div id="view-graduate" class="view-panel hidden">
+      <div class="card card-center">
+        <div class="card-header-banner">
+          <h2>&#127891; Informasi Kelulusan &amp; Kenaikan Jenjang</h2>
+          <p>Laporkan kelulusan kelas atau jenjangmu agar akun otomatis naik ke tingkat berikutnya tanpa menghapus riwayat nilaimu.</p>
+        </div>
+
+        <div class="grad-preview-box">
+          <div id="grad-current-info" class="grad-row">Status Saat Ini: -</div>
+          <div id="grad-next-info" class="grad-next-highlight">Tujuan Kenaikan: -</div>
+        </div>
+
+        <form id="form-graduate" onsubmit="return QuizAuth.submitGraduation(event);">
+          <div class="form-group">
+            <label for="grad-year">Tahun Ajaran Kelulusan</label>
+            <input type="text" id="grad-year" class="form-input" value="2025/2026" placeholder="Contoh: 2025/2026" required>
+          </div>
+          <div class="form-group">
+            <label for="grad-note">Keterangan / Informasi Kelulusan</label>
+            <input type="text" id="grad-note" class="form-input" placeholder="Contoh: Lulus rapor kenaikan kelas / Ijazah SD" required>
+          </div>
+          <div class="form-group">
+            <label for="grad-new-school">Nama Sekolah Baru (Opsional — isi jika pindah sekolah/jenjang)</label>
+            <input type="text" id="grad-new-school" class="form-input" placeholder="Biarkan kosong jika masih di sekolah yang sama">
+          </div>
+          <div class="form-group">
+            <label for="grad-new-teacher">Nama Wali Kelas Baru (Opsional)</label>
+            <input type="text" id="grad-new-teacher" class="form-input" placeholder="Biarkan kosong jika belum berubah">
+          </div>
+          <button type="submit" id="btn-graduate-submit" class="btn btn-green btn-lg btn-block">&#127891; KONFIRMASI KELULUSAN &amp; NAIK JENJANG &raquo;</button>
+          <div style="margin-top:10px;text-align:center;">
+            <button type="button" class="btn btn-sky btn-sm" onclick="QuizApp.showMenu()">&laquo; Kembali ke Pelajaran</button>
+          </div>
+        </form>
+
+        <div id="grad-history-wrap" class="grad-history-wrap hidden">
+          <h3>&#128220; Riwayat Kelulusan &amp; Kenaikan Kelas</h3>
+          <div id="grad-history-list"></div>
+        </div>
       </div>
     </div>
 
@@ -292,8 +441,8 @@
         </div>
 
         <div class="result-actions">
-          <button type="button" class="btn btn-sky btn-lg" onclick="QuizApp.showMenu()">&#128218; Pilih Bab Lain</button>
-          <button type="button" class="btn btn-gold btn-lg" onclick="QuizApp.showHallOfFame()">&#127942; Hall of Fame</button>
+          <button type="button" id="btn-result-menu" class="btn btn-sky btn-lg" onclick="QuizApp.showMenu()">&#128218; Pilih Bab Lain</button>
+          <button type="button" id="btn-result-hof" class="btn btn-gold btn-lg" onclick="QuizApp.showHallOfFame()">&#127942; Hall of Fame</button>
         </div>
       </div>
     </div>

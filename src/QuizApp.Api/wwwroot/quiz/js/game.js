@@ -306,6 +306,17 @@ var QuizGame = (function () {
         }
       }
 
+      var curUser = QuizApi.getStoredUser();
+      var isUmumUser = curUser && curUser.educationLevel === 'UMUM';
+      var resMenuBtn = QuizApi.byId('btn-result-menu');
+      var resHofBtn = QuizApi.byId('btn-result-hof');
+      if (resMenuBtn) {
+        resMenuBtn.innerHTML = isUmumUser ? '&#127760; Kembali ke Dashboard' : '&#128218; Pilih Bab Lain';
+      }
+      if (resHofBtn) {
+        resHofBtn.className = isUmumUser ? 'btn btn-gold btn-lg hidden' : 'btn btn-gold btn-lg';
+      }
+
       QuizApp.showView('view-result');
     });
   }

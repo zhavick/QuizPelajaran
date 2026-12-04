@@ -101,7 +101,29 @@ public static class CurriculumEndpoints
         }).ToList();
 
         var lives = LifeService.Get(conn, userId, clock.UtcNow);
-        return Results.Ok(new { level, grade = activeGrade, subjects, lives });
+        var userStats = AuthEndpoints.BuildUserStats(conn, userId, level);
+        var rules = AuthEndpoints.BuildGameRules(db);
+        var promo = LevelRules.ComputeNextPromotion(level, userGrade);
+        var graduationHistory = AuthEndpoints.LoadGraduationHistory(conn, userId);
+
+        return Results.Ok(new
+        {
+            level,
+            grade = activeGrade,
+            subjects,
+            lives,
+            userStats,
+            rules,
+            nextPromotion = new
+            {
+                canPromote = promo.CanPromote,
+                nextLevel = promo.NextLevel,
+                nextGrade = promo.NextGrade,
+                changedLevel = promo.ChangedLevel,
+                previewMessage = promo.Message
+            },
+            graduationHistory
+        });
     }
 
     private static IResult GetChapters(HttpRequest httpReq, long subjectId, int? semester, Db db, TokenService tokens)
@@ -153,15 +175,16 @@ public static class CurriculumEndpoints
                      ch.chapter_number ASC
             """;
 
+        var isGeneral = LevelRules.IsGeneralLevel(subject.S("level_name"));
         var rows = conn.Query(sql, new { subjectId, userId, semester = semester ?? 1 });
         var chapters = rows.Select(r => new
         {
             id = r.L("id"),
             semester = r.I("semester"),
             semesterPeriod = r.S("semester_period"),
-            periodLabel = r.S("semester_period") == "early_mid"
-                ? "Awal – Tengah Semester (UTS)"
-                : "Tengah – Akhir Semester (UAS)",
+            periodLabel = isGeneral
+                ? (r.S("semester_period") == "early_mid" ? "Tahap 1 — Dasar & Fundamental" : "Tahap 2 — Pendalaman & Lanjutan")
+                : (r.S("semester_period") == "early_mid" ? "Awal – Tengah Semester (UTS)" : "Tengah – Akhir Semester (UAS)"),
             chapterNumber = r.I("chapter_number"),
             title = r.S("title"),
             questionCount = r.I("question_count"),

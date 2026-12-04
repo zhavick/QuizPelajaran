@@ -1,11 +1,12 @@
-/* Pure ES5 App Router & Level-Adaptive Theme Controller */
+/* Pure ES5 App Router & Level-Adaptive Theme Controller (SD, SMP, SMA, UMUM) */
 var QuizApp = (function () {
-  var VIEWS = ['view-welcome', 'view-profile', 'view-menu', 'view-play', 'view-result', 'view-hof'];
+  var VIEWS = ['view-welcome', 'view-profile', 'view-menu', 'view-umum-dashboard', 'view-graduate', 'view-play', 'view-result', 'view-hof'];
 
   function applyTheme(level) {
     var cls = 'theme-sd';
     if (level === 'SMP') cls = 'theme-smp';
     else if (level === 'SMA') cls = 'theme-sma';
+    else if (level === 'UMUM') cls = 'theme-umum';
     document.body.className = cls;
   }
 
@@ -41,11 +42,15 @@ var QuizApp = (function () {
     var btnLogout = QuizApi.byId('btn-nav-logout');
 
     if (user) {
-      info.innerHTML = QuizApi.escapeHtml(user.fullName) + ' (' + QuizApi.escapeHtml(user.educationLevel) + (user.gradeLevel ? (' Kls ' + user.gradeLevel) : '') + ')';
+      var isUmum = user.educationLevel === 'UMUM';
+      var labelSuffix = isUmum ? 'Ilmu Umum' : (user.educationLevel + (user.gradeLevel ? (' Kls ' + user.gradeLevel) : ''));
+      info.innerHTML = QuizApi.escapeHtml(user.fullName) + ' (' + QuizApi.escapeHtml(labelSuffix) + ')';
       btnLogout.className = 'btn btn-coral btn-sm';
       if (user.profileCompleted) {
-        btnHof.className = 'btn btn-gold btn-sm';
         btnMenu.className = 'btn btn-sky btn-sm';
+        btnMenu.innerHTML = isUmum ? '&#127760; Dashboard' : '&#128218; Mapel';
+        // Untuk akun Ilmu Umum: fokus hanya pada Dashboard (aturan, statistik nilai & list kategori)
+        btnHof.className = isUmum ? 'btn btn-gold btn-sm hidden' : 'btn btn-gold btn-sm';
       } else {
         btnHof.className = 'btn btn-gold btn-sm hidden';
         btnMenu.className = 'btn btn-sky btn-sm hidden';
@@ -67,7 +72,7 @@ var QuizApp = (function () {
     if (notice) showAlert(notice, 'success');
     else hideAlert();
 
-    if (!user.profileCompleted) {
+    if (!user.profileCompleted && user.educationLevel !== 'UMUM') {
       QuizAuth.prepareProfileForm(user);
       showView('view-profile');
     } else {
@@ -80,24 +85,52 @@ var QuizApp = (function () {
     if (!user) {
       applyTheme('SD');
       updateTopBar(null);
+      QuizAuth.backToModeChoice();
       showView('view-welcome');
       return;
     }
-    if (!user.profileCompleted) {
+    if (!user.profileCompleted && user.educationLevel !== 'UMUM') {
       QuizAuth.prepareProfileForm(user);
       showView('view-profile');
       return;
     }
     applyTheme(user.educationLevel);
     updateTopBar(user);
-    showView('view-menu');
-    QuizMenu.loadSubjects();
+
+    if (user.educationLevel === 'UMUM') {
+      showView('view-umum-dashboard');
+      QuizMenu.loadUmumDashboard();
+    } else {
+      showView('view-menu');
+      QuizMenu.loadSubjects();
+    }
+  }
+
+  function showGraduate() {
+    var user = QuizApi.getStoredUser();
+    if (!user || user.educationLevel === 'UMUM') {
+      showMenu();
+      return;
+    }
+    hideAlert();
+    showView('view-graduate');
+    QuizApi.request('GET', '/quiz/api/profile/stats', null, function (err, data) {
+      if (err || !data) {
+        showAlert(err ? err.message : 'Gagal memuat informasi kelulusan.', 'error');
+        return;
+      }
+      QuizAuth.prepareGraduateForm(data.user || user, data.nextPromotion, data.graduationHistory || []);
+    });
   }
 
   function showHallOfFame() {
     var user = QuizApi.getStoredUser();
     if (!user) {
       showView('view-welcome');
+      return;
+    }
+    if (user.educationLevel === 'UMUM') {
+      showMenu();
       return;
     }
     hideAlert();
@@ -110,6 +143,7 @@ var QuizApp = (function () {
     applyTheme('SD');
     updateTopBar(null);
     hideAlert();
+    QuizAuth.backToModeChoice();
     showView('view-welcome');
   }
 
@@ -118,6 +152,7 @@ var QuizApp = (function () {
     if (!token) {
       applyTheme('SD');
       updateTopBar(null);
+      QuizAuth.backToModeChoice();
       showView('view-welcome');
       return;
     }
@@ -139,6 +174,7 @@ var QuizApp = (function () {
     hideAlert: hideAlert,
     onAuthenticated: onAuthenticated,
     showMenu: showMenu,
+    showGraduate: showGraduate,
     showHallOfFame: showHallOfFame,
     logout: logout,
     boot: boot

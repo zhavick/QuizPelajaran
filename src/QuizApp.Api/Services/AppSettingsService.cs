@@ -64,6 +64,13 @@ public static class AppSettingsService
         return fallback;
     }
 
+    public static int GetInt(Db db, string key, int fallback = 0)
+    {
+        var raw = GetString(db, key, "");
+        if (int.TryParse(raw, out var n)) return n;
+        return fallback;
+    }
+
     public static void SetMany(Db db, IDictionary<string, string> updates, DateTime utcNow)
     {
         var nowStr = LifeService.Format(utcNow);

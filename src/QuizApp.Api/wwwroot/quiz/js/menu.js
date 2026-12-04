@@ -7,10 +7,30 @@ var QuizMenu = (function () {
   var _lifeStatus = null;
   var _lifeInterval = null;
 
+  function syncGradeFilterOptions(level) {
+    var filterEl = QuizApi.byId('menu-grade-filter');
+    if (!filterEl) return;
+    var currentLvl = filterEl.getAttribute('data-level') || '';
+    if (currentLvl === level) return;
+    filterEl.setAttribute('data-level', level);
+
+    var html = '<option value="*">* (Semua Kelas)</option>';
+    var start = 1;
+    var end = 6;
+    if (level === 'SMP') { start = 7; end = 9; }
+    else if (level === 'SMA') { start = 10; end = 12; }
+    for (var g = start; g <= end; g++) {
+      html += '<option value="' + g + '">Kelas ' + g + '</option>';
+    }
+    filterEl.innerHTML = html;
+    filterEl.removeAttribute('data-loaded');
+  }
+
   function loadSubjects(overrideGrade) {
     var user = QuizApi.getStoredUser();
     if (!user) return;
 
+    syncGradeFilterOptions(user.educationLevel || 'SD');
     updateGreeting(user);
     QuizApi.byId('subject-list').innerHTML = '<p style="padding:16px;">Memuat mata pelajaran...</p>';
     QuizApi.byId('chapter-section').className = 'section-box hidden';
@@ -325,8 +345,111 @@ var QuizMenu = (function () {
     });
   }
 
+  function loadUmumDashboard() {
+    var user = QuizApi.getStoredUser();
+    if (!user) return;
+
+    QuizApi.byId('umum-greeting-title').innerHTML = '&#127760; Halo, ' + QuizApi.escapeHtml(user.fullName) + '!';
+    QuizApi.byId('umum-greeting-sub').innerHTML = 'Selamat datang di <strong>Dashboard Ilmu Umum</strong> — pahami aturan main, pantau statistik nilaimu, lalu pilih kategori di bawah ini.';
+    QuizApi.byId('umum-category-list').innerHTML = '<p style="padding:12px;">Memuat kategori Ilmu Umum...</p>';
+    QuizApi.byId('umum-chapter-section').className = 'section-box hidden';
+
+    QuizApi.request('GET', '/quiz/api/subjects?grade=0', null, function (err, data) {
+      if (err) {
+        QuizApp.showAlert(err.message, 'error');
+        return;
+      }
+      _subjects = data.subjects || [];
+      renderLives(data.lives);
+      renderUmumRules(data.rules);
+      renderUmumStats(data.userStats);
+      renderUmumCategories();
+    });
+  }
+
+  function renderUmumRules(rules) {
+    var listEl = QuizApi.byId('umum-rules-list');
+    if (!listEl) return;
+    var items = (rules && rules.items && rules.items.length > 0) ? rules.items : [
+      'Setiap pemain memiliki 5 Nyawa Global yang pulih +1 nyawa setiap 60 menit.',
+      'Setiap topik terdiri dari Pilihan Ganda (100 poin) dan Esai (150 poin).',
+      'Raih 1 sampai 3 Bintang di setiap topik untuk meningkatkan statistik nilaimu.'
+    ];
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      html += '<li>' + QuizApi.escapeHtml(items[i]) + '</li>';
+    }
+    listEl.innerHTML = html;
+  }
+
+  function renderUmumStats(stats) {
+    var st = stats || {};
+    QuizApi.byId('umum-st-stars').innerHTML = '&#9733; ' + (st.totalStars || 0);
+    QuizApi.byId('umum-st-score').innerHTML = String(st.totalScore || 0);
+    QuizApi.byId('umum-st-plays').innerHTML = String(st.totalPlays || 0);
+    QuizApi.byId('umum-st-avg').innerHTML = String(st.averageScore || 0);
+    QuizApi.byId('umum-st-done').innerHTML = String(st.completedChapters || 0);
+  }
+
+  function renderUmumCategories() {
+    var wrap = QuizApi.byId('umum-category-list');
+    if (!wrap) return;
+    if (_subjects.length === 0) {
+      wrap.innerHTML = '<p style="padding:12px;">Belum ada kategori Ilmu Umum yang aktif.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < _subjects.length; i++) {
+      var s = _subjects[i];
+      var colorClass = 'sub-color-' + (i % 6);
+      var selectedClass = (_selectedSubject && _selectedSubject.id === s.id) ? ' selected-subject' : '';
+      html += '<div class="subject-card ' + colorClass + selectedClass + '" onclick="QuizMenu.selectUmumCategory(' + s.id + ')" style="cursor:pointer;">';
+      html += '<div style="margin-bottom:6px;"><span class="pill pill-yellow" style="font-size:11px;padding:2px 8px;">ILMU UMUM</span></div>';
+      html += '<div class="subject-name">' + QuizApi.escapeHtml(s.name) + '</div>';
+      html += '<div class="subject-meta">Topik Tuntas: ' + (s.completedChapters || 0) + '/' + (s.totalChapters || 0) + '</div>';
+      html += '<div class="subject-meta">&#9733; ' + (s.earnedStars || 0) + ' Bintang &bull; Skor ' + (s.totalBestScore || 0) + '</div>';
+      html += '<div style="margin-top:8px;"><span class="btn btn-sm" style="background:#FFFFFF;color:#1E293B;font-weight:bold;padding:3px 8px;border-radius:6px;display:inline-block;font-size:12px;">Buka Topik Kuis &raquo;</span></div>';
+      html += '</div>';
+    }
+    wrap.innerHTML = html;
+  }
+
+  function selectUmumCategory(subjectId) {
+    for (var i = 0; i < _subjects.length; i++) {
+      if (_subjects[i].id === subjectId) {
+        _selectedSubject = _subjects[i];
+        break;
+      }
+    }
+    if (!_selectedSubject) return;
+    renderUmumCategories();
+
+    var sec = QuizApi.byId('umum-chapter-section');
+    sec.className = 'section-box';
+    QuizApi.byId('umum-selected-cat-title').innerHTML = '&#127760; Topik Kategori: ' + QuizApi.escapeHtml(_selectedSubject.name);
+    QuizApi.byId('umum-chapter-list').innerHTML = '<p>Memuat daftar topik...</p>';
+
+    QuizApi.request('GET', '/quiz/api/chapters?subjectId=' + subjectId, null, function (err, data) {
+      if (err) {
+        QuizApp.showAlert(err.message, 'error');
+        return;
+      }
+      var list = (data && data.chapters) ? data.chapters : [];
+      var wrap = QuizApi.byId('umum-chapter-list');
+      if (list.length === 0) {
+        wrap.innerHTML = '<p>Belum ada topik pada kategori ini.</p>';
+      } else {
+        wrap.innerHTML = renderChapterRows(list);
+      }
+      if (sec.scrollIntoView) sec.scrollIntoView(true);
+    });
+  }
+
   return {
     loadSubjects: loadSubjects,
+    loadUmumDashboard: loadUmumDashboard,
+    selectUmumCategory: selectUmumCategory,
     onGradeFilterChange: onGradeFilterChange,
     setSemesterView: setSemesterView,
     selectSubjectAndSemester: selectSubjectAndSemester,

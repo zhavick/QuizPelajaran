@@ -158,7 +158,8 @@ public static class AdminEndpoints
             ("user_progress", "Gameplay", "Rekor bintang terbaik & ketuntasan per bab"),
             ("scores", "Gameplay", "Riwayat sesi bermain, skor & jawaban benar"),
             ("audit_logs", "Audit Trail", "Catatan aktivitas admin, pendaftaran & impor/ekspor"),
-            ("app_settings", "Konfigurasi", "Pengaturan aplikasi & hash password admin PBKDF2")
+            ("app_settings", "Konfigurasi", "Pengaturan aplikasi & hash password admin PBKDF2"),
+            ("user_graduations", "Pengelolaan User", "Riwayat laporan kelulusan & kenaikan kelas/jenjang siswa")
         };
 
         var counts = tableSpecs.Select(t => new
@@ -831,17 +832,19 @@ public static class AdminEndpoints
         if (password.Length < 6)
             return Results.BadRequest(new { error = "Password minimal 6 karakter." });
         if (!LevelRules.IsValidLevel(level))
-            return Results.BadRequest(new { error = "Jenjang harus SD, SMP, atau SMA." });
+            return Results.BadRequest(new { error = "Jenjang harus SD, SMP, SMA, atau UMUM." });
 
-        int? gradeLevel = body.GradeLevel;
-        if (gradeLevel.HasValue && gradeLevel.Value >= 1 && gradeLevel.Value <= 12)
+        var isGeneral = LevelRules.IsGeneralLevel(level);
+        int? gradeLevel = isGeneral ? 0 : body.GradeLevel;
+        if (!isGeneral && gradeLevel.HasValue && gradeLevel.Value >= 1 && gradeLevel.Value <= 12)
         {
             level = LevelRules.LevelForGrade(gradeLevel.Value) ?? level;
         }
 
         var school = (body.SchoolName ?? "").Trim();
+        if (isGeneral && string.IsNullOrEmpty(school)) school = "Ilmu Umum";
         var teacher = (body.HomeroomTeacher ?? "").Trim();
-        var profileCompleted = !string.IsNullOrEmpty(school) ? 1 : 0;
+        var profileCompleted = (isGeneral || !string.IsNullOrEmpty(school)) ? 1 : 0;
         var nowStr = LifeService.Format(clock.UtcNow);
         var hash = PasswordHasher.Hash(password);
 
@@ -894,17 +897,19 @@ public static class AdminEndpoints
         if (!AuthHelper.IsValidPhone(phone))
             return Results.BadRequest(new { error = "Nomor telepon tidak valid." });
         if (!LevelRules.IsValidLevel(level))
-            return Results.BadRequest(new { error = "Jenjang harus SD, SMP, atau SMA." });
+            return Results.BadRequest(new { error = "Jenjang harus SD, SMP, SMA, atau UMUM." });
 
-        int? gradeLevel = body.GradeLevel;
-        if (gradeLevel.HasValue && gradeLevel.Value >= 1 && gradeLevel.Value <= 12)
+        var isGeneral = LevelRules.IsGeneralLevel(level);
+        int? gradeLevel = isGeneral ? 0 : body.GradeLevel;
+        if (!isGeneral && gradeLevel.HasValue && gradeLevel.Value >= 1 && gradeLevel.Value <= 12)
         {
             level = LevelRules.LevelForGrade(gradeLevel.Value) ?? level;
         }
 
         var school = (body.SchoolName ?? "").Trim();
+        if (isGeneral && string.IsNullOrEmpty(school)) school = "Ilmu Umum";
         var teacher = (body.HomeroomTeacher ?? "").Trim();
-        var profileCompleted = (body.ProfileCompleted ?? !string.IsNullOrEmpty(school)) ? 1 : 0;
+        var profileCompleted = (isGeneral || (body.ProfileCompleted ?? !string.IsNullOrEmpty(school))) ? 1 : 0;
 
         using var conn = db.Open();
         try

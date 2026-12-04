@@ -78,7 +78,7 @@ public sealed class ImportExportService
         }
 
         // Excel Data Validation Dropdowns untuk baris 2..500
-        ws.Range("B2:B500").CreateDataValidation().List("\"SD,SMP,SMA\"", true);
+        ws.Range("B2:B500").CreateDataValidation().List("\"SD,SMP,SMA,UMUM\"", true);
         ws.Range("D2:D500").CreateDataValidation().List("\"1,2\"", true);
         ws.Range("E2:E500").CreateDataValidation().List("\"awal_tengah,tengah_akhir\"", true);
         ws.Range("G2:G500").CreateDataValidation().List("\"PG,BS,ESAI\"", true);
@@ -287,7 +287,7 @@ public sealed class ImportExportService
                     new
                     {
                         name = row.Level,
-                        ord = row.Level == "SD" ? 1 : row.Level == "SMP" ? 2 : 3
+                        ord = row.Level == "SD" ? 1 : row.Level == "SMP" ? 2 : row.Level == "SMA" ? 3 : 4
                     }, tx);
                 categoryId = conn.Scalar<long>("SELECT id FROM categories WHERE name=@name", new { name = row.Level }, tx);
                 categoryCache[row.Level] = categoryId;
@@ -636,7 +636,7 @@ public sealed class ImportExportService
 
         row.Level = (Get("jenjang") is { Length: > 0 } lv ? lv : defaultLevel ?? "").ToUpperInvariant();
         if (!LevelRules.IsValidLevel(row.Level))
-            row.Errors.Add("Kolom jenjang wajib bernilai SD, SMP, atau SMA.");
+            row.Errors.Add("Kolom jenjang wajib bernilai SD, SMP, SMA, atau UMUM.");
 
         row.SubjectName = Get("mata_pelajaran") is { Length: > 0 } sn ? sn : defaultSubject ?? "";
         if (string.IsNullOrWhiteSpace(row.SubjectName))

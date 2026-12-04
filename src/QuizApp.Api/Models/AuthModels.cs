@@ -19,6 +19,12 @@ public sealed record SchoolProfileRequest(
     int GradeLevel,
     string HomeroomTeacher);
 
+public sealed record GraduationReportRequest(
+    string? AcademicYear = null,
+    string? Note = null,
+    string? NewSchoolName = null,
+    string? NewHomeroomTeacher = null);
+
 public sealed record StudentProfileDto(
     long Id,
     string FullName,

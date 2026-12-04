@@ -13,12 +13,13 @@ public static class DatabaseSeeder
         using var conn = db.Open();
         using var tx = conn.BeginTransaction();
 
-        // 1. Pastikan kategori jenjang baku tersedia
+        // 1. Pastikan kategori jenjang baku & Ilmu Umum tersedia
         var levels = new (string Name, int Order)[]
         {
             ("SD", 1),
             ("SMP", 2),
-            ("SMA", 3)
+            ("SMA", 3),
+            ("UMUM", 4)
         };
 
         var categoryIds = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);

@@ -242,3 +242,25 @@
 - [x] 9 tabel SQLite (`app_settings`, `audit_logs`, `categories`, `chapters`, `questions`, `scores`, `subjects`, `user_progress`, `users`) terverifikasi di `Phase1DatabaseTests`.
 - [x] Seluruh 6 modul Admin teruji End-to-End di `Phase7EndToEndHttpTests`.
 - [x] Seluruh 57/57 pengujian unit, legacy audit iPad 1, dan integrasi lolos (`Passed`).
+
+---
+
+## Fase 10 — Integrasi Ilmu Umum (`UMUM`), 2 Pilihan Awal, & Kenaikan Jenjang Otomatis
+**Tujuan:** Menyiapkan fondasi lintas jenjang sebelum tahap Perguruan Tinggi dengan menghadirkan akses **Ilmu Umum**, layar pilihan awal 2 mode, Dashboard khusus Ilmu Umum (Aturan, Statistik Nilai, List Kategori), serta mekanisme laporan kelulusan & kenaikan kelas/jenjang otomatis.
+
+### Langkah Pengerjaan
+1. **Fondasi Database & Migrasi Aman (`Schema.cs`, `LevelRules.cs`):**
+   * Perluasan `CHECK (education_level IN ('SD','SMP','SMA','UMUM','KULIAH'))` pada tabel `users` beserta migrasi otomatis tanpa kehilangan data untuk database eksisting.
+   * Penambahan tabel ke-10 `user_graduations` untuk mencatat riwayat kelulusan & kenaikan kelas/jenjang siswa.
+   * Penambahan `LevelRules.ComputeNextPromotion` (`SD 1→6 → SMP 7→9 → SMA 10→12 → UMUM`).
+2. **Bank Soal Ilmu Umum (240 Soal / 6 Kategori):**
+   * Seeding idempoten via `src/QuizApp.Api/Data/seed_ilmu_umum.csv` & salinan master `BankSoal/bank_soal_ilmu_umum_240_soal.csv` (6 kategori × 2 bab × 20 soal = 240 soal; 18 PG + 2 Esai + 2 gambar `.jpg` per bab).
+3. **Alur Klien ES5 iPad 1 & API Baru (`AuthEndpoints.cs`, `CurriculumEndpoints.cs`, `/quiz/`):**
+   * Layar pilihan awal 2 kartu: **1. Akses Ilmu Umum** vs **2. Pelajaran Berdasarkan Kelas**.
+   * Akun `UMUM` langsung aktif (`profile_completed = 1`) menuju **Dashboard Ilmu Umum** (`view-umum-dashboard`) berisi Informasi Aturan, Statistik Nilai Pribadi, dan List Kategori Ilmu Umum (tema `.theme-umum`).
+   * Halaman & API kelulusan (`POST /quiz/api/profile/graduate`, `GET /quiz/api/profile/stats`, `view-graduate`) bagi siswa sekolah untuk naik kelas/jenjang otomatis beserta riwayat kelulusan.
+
+### Checklist Selesai Fase 10
+- [x] 10 tabel SQLite + migrasi aman tabel `users` lama lolos di `Phase1DatabaseTests`.
+- [x] Audit ES5 & CSS klasik iPad 1 tetap 100% hijau di `Phase5LegacyClientAuditTests`.
+- [x] Alur Ilmu Umum & promosi kelulusan `SD Kelas 6 -> SMP Kelas 7` teruji E2E di `Phase7EndToEndHttpTests` (**59/59 Passed**).
