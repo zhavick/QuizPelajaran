@@ -7,6 +7,8 @@ var QuizGame = (function () {
   var _index = 0;
   var _locked = false;
   var _blinkTimer = null;
+  var _autoNextTimer = null;
+  var _outOfLives = false;
   var _nextChapter = null;
   var _countdownTimer = null;
   var _remainingSeconds = 0;
@@ -68,7 +70,9 @@ var QuizGame = (function () {
   function start(subjectId, chapterId, questionCount, mode) {
     QuizApp.hideAlert();
     stopCountdown();
+    stopAutoNext();
     _nextChapter = null;
+    _outOfLives = false;
     _finishing = false;
     _requestedQuestionCount = questionCount || 0;
     var url = '/quiz/api/play?subjectId=' + subjectId + '&chapterId=' + chapterId;
@@ -108,7 +112,9 @@ var QuizGame = (function () {
 
   function renderQuestion() {
     stopBlink();
+    stopAutoNext();
     _locked = false;
+    _outOfLives = false;
 
     var q = _questions[_index];
     var stageName = q.stage === 1 ? 'Babak 1: Pemanasan' : (q.stage === 2 ? 'Babak 2: Ketelitian' : 'Babak 3: Esai');
@@ -119,7 +125,9 @@ var QuizGame = (function () {
 
     // Reset umpan balik & tombol next
     QuizApi.byId('answer-feedback').className = 'feedback-bar hidden';
-    QuizApi.byId('btn-next-question').className = 'btn btn-green hidden';
+    var nextBtn = QuizApi.byId('btn-next-question');
+    nextBtn.className = 'btn btn-green hidden';
+    nextBtn.innerHTML = 'Soal Berikutnya &raquo;';
 
     // Mode Teks vs Mode Tebak Gambar
     var imgWrap = QuizApi.byId('question-image-wrap');
@@ -232,6 +240,7 @@ var QuizGame = (function () {
 
   function handleAnswerResponse(data, selectedIndex) {
     if (data && data.timeExpired) {
+      stopAutoNext();
       stopCountdown();
       var fbExp = QuizApi.byId('answer-feedback');
       if (fbExp) {
@@ -256,6 +265,9 @@ var QuizGame = (function () {
     }
 
     var fb = QuizApi.byId('answer-feedback');
+    var nextBtn = QuizApi.byId('btn-next-question');
+    _outOfLives = !!data.outOfLives;
+
     if (data.isCorrect) {
       fb.className = 'feedback-bar fb-correct';
       fb.innerHTML = '&#10004; ' + QuizApi.escapeHtml(data.feedback) + ' (+' + data.pointsEarned + ' poin)';
@@ -264,6 +276,14 @@ var QuizGame = (function () {
       if (selectedIndex >= 0) {
         blinkGreen(selectedIndex);
       }
+
+      // Jawaban benar langsung lanjut ke soal berikutnya tanpa tombol next
+      nextBtn.className = 'btn btn-green hidden';
+      stopAutoNext();
+      _autoNextTimer = setTimeout(function () {
+        _autoNextTimer = null;
+        nextQuestion();
+      }, 750);
     } else {
       // Jika salah -> tandai tombol yang dipilih saja, TIDAK menampilkan jawaban yang benar!
       fb.className = 'feedback-bar fb-wrong';
@@ -275,18 +295,18 @@ var QuizGame = (function () {
           wrongBtn.className = wrongBtn.className + ' option-wrong';
         }
       }
-    }
 
-    var nextBtn = QuizApi.byId('btn-next-question');
-    if (data.outOfLives) {
-      nextBtn.innerHTML = 'Nyawa Habis — Lihat Hasil &raquo;';
-      nextBtn.className = 'btn btn-orange';
-    } else if (_index >= _questions.length - 1) {
-      nextBtn.innerHTML = 'Selesaikan &amp; Lihat Bintang &#9733; &raquo;';
-      nextBtn.className = 'btn btn-gold';
-    } else {
-      nextBtn.innerHTML = 'Soal Berikutnya &raquo;';
-      nextBtn.className = 'btn btn-green';
+      // Khusus jawaban salah, tampilkan tombol berikutnya
+      if (data.outOfLives) {
+        nextBtn.innerHTML = 'Nyawa Habis — Lihat Hasil &raquo;';
+        nextBtn.className = 'btn btn-orange';
+      } else if (_index >= _questions.length - 1) {
+        nextBtn.innerHTML = 'Selesaikan &amp; Lihat Bintang &#9733; &raquo;';
+        nextBtn.className = 'btn btn-gold';
+      } else {
+        nextBtn.innerHTML = 'Soal Berikutnya &raquo;';
+        nextBtn.className = 'btn btn-green';
+      }
     }
   }
 
@@ -319,6 +339,13 @@ var QuizGame = (function () {
     }
   }
 
+  function stopAutoNext() {
+    if (_autoNextTimer) {
+      clearTimeout(_autoNextTimer);
+      _autoNextTimer = null;
+    }
+  }
+
   function disableOptionButtons() {
     var q = _questions[_index];
     var count = (q && q.options) ? q.options.length : 0;
@@ -330,10 +357,9 @@ var QuizGame = (function () {
 
   function nextQuestion() {
     stopBlink();
-    var nextBtn = QuizApi.byId('btn-next-question');
-    var forceFinish = nextBtn.innerHTML.indexOf('Nyawa Habis') !== -1;
+    stopAutoNext();
 
-    if (forceFinish || _index >= _questions.length - 1) {
+    if (_outOfLives || _index >= _questions.length - 1) {
       finishSession();
       return;
     }
@@ -345,6 +371,7 @@ var QuizGame = (function () {
     if (_finishing) return;
     _finishing = true;
     stopBlink();
+    stopAutoNext();
     stopCountdown();
     QuizApi.request('POST', '/quiz/api/play/finish', { sessionId: _sessionId }, function (err, data) {
       _finishing = false;
@@ -451,6 +478,7 @@ var QuizGame = (function () {
   function confirmExit() {
     stopBlink();
     if (window.confirm('Yakin ingin keluar dari kuis ini? Progres sesi berjalan tidak akan disimpan.')) {
+      stopAutoNext();
       stopCountdown();
       QuizApp.showMenu();
     }

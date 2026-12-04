@@ -118,10 +118,11 @@ Untuk menjamin kelancaran 100% pada **Apple iPad Generasi 1 (Safari iOS 5.1.1)**
 
 ## 🎮 Mekanik Gameplay & Penilaian
 
-1. **Anti-Bocoran Jawaban**:
+1. **Anti-Bocoran Jawaban & Alur Transisi Soal**:
    * Opsi pilihan ganda diacak menggunakan algoritma *Fisher-Yates Shuffle* di server pada setiap sesi baru.
    * Kunci jawaban asli tidak pernah dikirim ke browser saat bermain.
-   * Jika siswa menjawab salah, sistem **tidak menampilkan jawaban yang benar** agar siswa terdorong membaca dan mencoba lagi.
+   * **Jawaban Benar (Auto-Lanjut)**: Saat siswa menjawab benar, tombol berkedip hijau (untuk PG) disertai umpan balik poin singkat (~750 ms) lalu **langsung otomatis berpindah ke pertanyaan berikutnya** (atau ke layar hasil jika sudah di soal terakhir) tanpa tombol *Soal Berikutnya*.
+   * **Jawaban Salah (Tombol Berikutnya)**: Jika siswa menjawab salah, sistem **tidak menampilkan jawaban yang benar** agar siswa terdorong membaca dan mencoba lagi, serta **khusus untuk jawaban salah muncul tombol `Soal Berikutnya »`** (atau `Selesaikan & Lihat Bintang` / `Nyawa Habis — Lihat Hasil`) agar siswa dapat mencermati umpan balik sebelum melanjutkan.
 2. **Sistem Bintang & Hall of Fame**:
    * **★★★ 3 Bintang**: Nilai $\ge 85\%$.
    * **★★☆ 2 Bintang**: Nilai $70\% - 84\%$.
@@ -174,7 +175,7 @@ Dashboard Admin dilengkapi **Ringkasan Sistem** (KPI ringkasan + **Statistik Mod
    ```bash
    dotnet test ./src/QuizApp.sln
    ```
-   *(Seluruh 57 pengujian harus berstatus `Passed`)*
+   *(Seluruh 60 pengujian harus berstatus `Passed`)*
 3. **Jalankan Aplikasi Web**:
    ```bash
    cd src/QuizApp.Api
@@ -214,7 +215,7 @@ QuizApp/
 │   ├── template_kosong_bank_soal.csv                          # Template kosong untuk guru
 │   └── README.md                                              # Panduan pengisian bank soal
 ├── Deployment/                                                # Konfigurasi deployment & panduan Docker
-│   ├── DEPLOT_DOCKER.md
+│   ├── DEPLOY_DOCKER.md
 │   └── nginx.conf
 ├── Planning/                                                  # Dokumen perencanaan & master plan
 │   ├── Dev_Step.md
@@ -227,7 +228,7 @@ QuizApp/
 │   │   └── wwwroot/                                           # Aset statis client
 │   │       ├── quiz/                                          # Client game legacy-safe (ES5 & CSS murni)
 │   │       └── quiz/admin/                                    # Dashboard admin modern
-│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (57 tes)
+│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (60 tes)
 │   └── QuizApp.sln
 ├── docker-compose.yml
 ├── Dockerfile
