@@ -6,11 +6,11 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
 
 ## 1. Daftar File di Folder Ini
 
-1. **`bank_soal_sdit_darul_hikmah_2640_soal_20_per_bab.csv`**
+1. **`bank_soal_sdit_darul_hikmah_2880_soal_20_per_bab.csv`**
    - **Bank Soal Master Lengkap Seluruh Mata Pelajaran SDIT Darul Hikmah (Kelas 1–3)**.
-   - Total **2.640 butir soal** (33 Mata Pelajaran x 4 Bab = 132 Bab x 20 Soal per Bab).
+   - Total **2.880 butir soal** (36 Mata Pelajaran x 4 Bab = 144 Bab x 20 Soal per Bab).
    - Setiap bab memiliki bobot standar: **18 Pilihan Ganda (PG)** dan **2 Esai (ESAI)** serta dilengkapi contoh soal bergambar `.jpg` ramah iPad 1.
-   - Meliputi seluruh 11 mata pelajaran per jenjang kelas:
+   - Meliputi seluruh 11 mata pelajaran inti (Kelas 1, 2, 3) ditambah 3 mata pelajaran unggulan SDIT Kelas 2:
      - Matematika SD (Kelas 1, 2, 3)
      - Bahasa Indonesia SD (Kelas 1, 2, 3)
      - Pendidikan Pancasila SD (Kelas 1, 2, 3)
@@ -22,17 +22,23 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
      - Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD (Kelas 1, 2, 3)
      - Bahasa Arab SD (Kelas 1, 2, 3)
      - Seni Rupa SD (Kelas 1, 2, 3)
+     - **Aqidah Akhlak SD (Kelas 2)** — *Tambahan SDIT*
+     - **Al-Qur'an Hadits SD (Kelas 2)** — *Tambahan SDIT*
+     - **Informatika / TIK SD (Kelas 2)** — *Tambahan SDIT*
 
-2. **`bank_soal_tambahan_arab_senirupa_inggris_pjok_80_soal.csv`**
+2. **`bank_soal_sdit_darul_hikmah_kelas_2_lengkap_1120_soal.csv`**
+   - Paket lengkap khusus **Kelas 2 SDIT Darul Hikmah**: **14 Mata Pelajaran × 4 Bab = 56 Bab × 20 Soal = 1.120 butir soal** (18 PG + 2 Esai & minimal 1–3 soal bergambar di setiap bab).
+
+3. **`bank_soal_tambahan_arab_senirupa_inggris_pjok_80_soal.csv`**
    - Berisi **80 butir soal lengkap** khusus **Bahasa Arab SD**, **Seni Rupa SD**, **Bahasa Inggris SD**, dan **PJOK SD** (masing-masing tepat **20 soal**: 18 PG + 2 Esai dengan 3 soal bergambar per mapel).
 
-3. **`bank_soal_pancasila_dan_plbj_480_soal.csv`**
+4. **`bank_soal_pancasila_dan_plbj_480_soal.csv`**
    - Berisi **480 butir soal lengkap** khusus **Pendidikan Pancasila** (Kelas 1–3, 240 soal) dan **Pendidikan Lingkungan dan Budaya Jakarta / PLBJ** (Kelas 1–3, 240 soal) dengan bobot 20 soal per bab (18 PG + 2 Esai).
 
-4. **`bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv`**
+5. **`bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv`**
    - Berisi **160 butir soal lengkap** (8 Bab x 20 Soal per Bab) untuk Fiqih & Bahasa Indonesia Kelas 1.
 
-5. **`template_kosong_bank_soal.csv`**
+6. **`template_kosong_bank_soal.csv`**
    - File template kosong dengan baris header baku yang dapat diedit oleh Bapak/Ibu Guru untuk membuat bank soal baru.
 
 ---

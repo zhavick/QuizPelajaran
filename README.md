@@ -1,7 +1,7 @@
 # 🌟 QuizPelajaran — Platform Game Kuis Edukasi Multi-Jenjang & Multi-Semester
 
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/)
-[![Tests](https://img.shields.io/badge/Tests-56%20Passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-57%20Passed-brightgreen.svg)]()
 [![Target Client](https://img.shields.io/badge/Client-Apple%20iPad%201%20(iOS%205.1.1)%20%2B%20Modern%20Web-orange.svg)]()
 [![Database](https://img.shields.io/badge/Database-SQLite%20(WAL%20Mode)-lightgrey.svg)]()
 [![Customized for](https://img.shields.io/badge/School-SDIT%20Darul%20Hikmah-emerald.svg)]()
@@ -81,9 +81,12 @@ Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
 | 9 | **Pendidikan Lingkungan dan Budaya Jakarta (PLBJ) SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
 | 10 | **Bahasa Arab SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
 | 11 | **Seni Rupa SD** | Kelas 1, 2, 3 | 12 Bab | **240 Soal** | 18 PG + 2 Esai |
-| **TOTAL** | **11 Mata Pelajaran Utama** | **Kelas 1–3** | **132 Bab** | **2.640 Soal** | **18 PG + 2 Esai per Bab** |
+| 12 | **Aqidah Akhlak SD** *(Tambahan SDIT)* | Kelas 2 | 4 Bab | **80 Soal** | 18 PG + 2 Esai |
+| 13 | **Al-Qur'an Hadits SD** *(Tambahan SDIT)* | Kelas 2 | 4 Bab | **80 Soal** | 18 PG + 2 Esai |
+| 14 | **Informatika (TIK) SD** *(Tambahan SDIT)* | Kelas 2 | 4 Bab | **80 Soal** | 18 PG + 2 Esai |
+| **TOTAL** | **14 Mata Pelajaran SDIT** *(11 Inti Kls 1–3 + 3 Tambahan Kls 2)* | **Kelas 1–3** | **144 Bab** | **2.880 Soal** | **18 PG + 2 Esai per Bab** |
 
-> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv) dan paket tambahan SD umum [seed_sd_tambahan.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_tambahan.csv) (**80 soal** untuk Bahasa Arab SD, Seni Rupa SD, Bahasa Inggris SD, dan PJOK SD), serta tersedia master cadangannya di folder root [BankSoal/](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/BankSoal/). Seluruh **49 mata pelajaran** (SD Kelas 1–3, SD Umum, SMP, dan SMA) juga telah dilengkapi **contoh soal bergambar** (`35 gambar .jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1.
+> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv) dan paket tambahan SD umum [seed_sd_tambahan.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_tambahan.csv) (**80 soal** untuk Bahasa Arab SD, Seni Rupa SD, Bahasa Inggris SD, dan PJOK SD), serta tersedia master cadangannya di folder root [BankSoal/](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/BankSoal/). Seluruh **52 mata pelajaran** (SD Kelas 1–3, SD Umum, SMP, dan SMA) juga telah dilengkapi **contoh soal bergambar** (`42 gambar .jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1 — termasuk **100% dari seluruh 56 bab Kelas 2** memiliki minimal 1–3 soal bergambar per bab.
 
 ---
 
@@ -149,7 +152,7 @@ Fitur Dashboard Admin:
    ```bash
    dotnet test ./src/QuizApp.sln
    ```
-   *(Seluruh 56 pengujian harus berstatus `Passed`)*
+   *(Seluruh 57 pengujian harus berstatus `Passed`)*
 3. **Jalankan Aplikasi Web**:
    ```bash
    cd src/QuizApp.Api
@@ -181,7 +184,8 @@ Aplikasi akan aktif di port `3388`.
 ```text
 QuizApp/
 ├── BankSoal/                                                  # Master data dan template bank soal
-│   ├── bank_soal_sdit_darul_hikmah_2640_soal_20_per_bab.csv   # Bank soal master 2.640 butir (20/bab)
+│   ├── bank_soal_sdit_darul_hikmah_2880_soal_20_per_bab.csv   # Bank soal master 2.880 butir (20/bab)
+│   ├── bank_soal_sdit_darul_hikmah_kelas_2_lengkap_1120_soal.csv # Paket lengkap 14 mapel Kelas 2 (1.120 soal)
 │   ├── bank_soal_tambahan_arab_senirupa_inggris_pjok_80_soal.csv # Paket 80 soal Bahasa Arab, Seni Rupa, Inggris & PJOK
 │   ├── bank_soal_pancasila_dan_plbj_480_soal.csv              # Bank soal khusus Pancasila & PLBJ (480 butir)
 │   ├── bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv        # Bank soal sampel Kelas 1 (160 butir)
@@ -201,7 +205,7 @@ QuizApp/
 │   │   └── wwwroot/                                           # Aset statis client
 │   │       ├── quiz/                                          # Client game legacy-safe (ES5 & CSS murni)
 │   │       └── quiz/admin/                                    # Dashboard admin modern
-│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (56 tes)
+│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (57 tes)
 │   └── QuizApp.sln
 ├── docker-compose.yml
 ├── Dockerfile

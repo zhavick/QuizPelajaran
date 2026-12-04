@@ -155,20 +155,20 @@ public class Phase4AdminImportImageTests : IDisposable
         using var fs = File.OpenRead(csvPath);
         var preview = _ie.BuildPreview(fs, "seed_sd_kelas_1_3.csv", _db);
 
-        Assert.Equal(2640, preview.Rows.Count);
+        Assert.Equal(2880, preview.Rows.Count);
         var invalid = preview.Rows.Where(r => !r.IsValid).ToList();
         Assert.True(invalid.Count == 0, string.Join(" | ", invalid.Select(r => $"Baris {r.RowNumber}: {string.Join(", ", r.Errors)}")));
 
         var commit1 = _ie.CommitPreview(preview.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Null(commit1.FailureReason);
-        Assert.Equal(2640, commit1.Inserted);
+        Assert.Equal(2880, commit1.Inserted);
 
         // Pastikan idempoten saat di-import ulang dengan mode skip
         fs.Position = 0;
         var preview2 = _ie.BuildPreview(fs, "seed_sd_kelas_1_3.csv", _db);
         var commit2 = _ie.CommitPreview(preview2.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Equal(0, commit2.Inserted);
-        Assert.Equal(2640, commit2.Skipped);
+        Assert.Equal(2880, commit2.Skipped);
 
         // Pastikan SEMUA mata pelajaran di database memiliki soal bergambar dan seluruh file /quiz/img/*.jpg ada di disk
         var wwwrootDir = Path.GetFullPath(Path.Combine(
@@ -253,5 +253,34 @@ public class Phase4AdminImportImageTests : IDisposable
         var commit = _ie.CommitPreview(preview.PreviewId, "all_or_nothing", "skip", _db, _imageService);
         Assert.Null(commit.FailureReason);
         Assert.Equal(80, commit.Inserted);
+    }
+
+    [Fact]
+    public void BankSoal_Kelas2Lengkap_All1120RowsValidAcross14SubjectsAnd56ChaptersWithImages()
+    {
+        var csvPath = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "BankSoal", "bank_soal_sdit_darul_hikmah_kelas_2_lengkap_1120_soal.csv"));
+        Assert.True(File.Exists(csvPath), $"File {csvPath} harus ada.");
+
+        using var fs = File.OpenRead(csvPath);
+        var preview = _ie.BuildPreview(fs, "bank_soal_sdit_darul_hikmah_kelas_2_lengkap_1120_soal.csv", _db);
+
+        Assert.Equal(1120, preview.Rows.Count);
+        var invalid = preview.Rows.Where(r => !r.IsValid).ToList();
+        Assert.True(invalid.Count == 0, string.Join(" | ", invalid.Select(r => $"Baris {r.RowNumber}: {string.Join(", ", r.Errors)}")));
+
+        var subjects = preview.Rows.GroupBy(r => r.SubjectName).ToList();
+        Assert.Equal(14, subjects.Count);
+
+        var chapters = preview.Rows.GroupBy(r => (r.SubjectName, r.Semester, r.ChapterNumber)).ToList();
+        Assert.Equal(56, chapters.Count);
+        foreach (var ch in chapters)
+        {
+            Assert.Equal(20, ch.Count());
+            Assert.Equal(18, ch.Count(r => r.Type == "multiple_choice"));
+            Assert.Equal(2, ch.Count(r => r.Type == "essay"));
+            Assert.True(ch.Count(r => !string.IsNullOrWhiteSpace(r.ImageRef)) >= 1,
+                $"Bab {ch.Key.SubjectName} Sem {ch.Key.Semester} Bab {ch.Key.ChapterNumber} harus memiliki minimal 1 soal bergambar.");
+        }
     }
 }

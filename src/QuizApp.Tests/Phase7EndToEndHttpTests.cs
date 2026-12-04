@@ -138,6 +138,19 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         // Siswa Kelas 1 tidak melihat mapel spesifik Kelas 2 & Kelas 3
         Assert.DoesNotContain(subjectNames, s => s.Contains("Kelas 2") || s.Contains("Kelas 3"));
 
+        // Cek filter Kelas 2: harus menampilkan seluruh 14 mapel Kelas 2 (11 mapel inti + Aqidah Akhlak, Al-Qur'an Hadits, Informatika)
+        var k2SubRes = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=2");
+        var k2SubjectNames = k2SubRes.GetProperty("subjects").EnumerateArray()
+            .Select(s => s.GetProperty("name").GetString()!).ToList();
+        Assert.Equal(14, k2SubjectNames.Count);
+        Assert.Contains("Matematika SD Kelas 2", k2SubjectNames);
+        Assert.Contains("Bahasa Arab SD Kelas 2", k2SubjectNames);
+        Assert.Contains("Seni Rupa SD Kelas 2", k2SubjectNames);
+        Assert.Contains("Aqidah Akhlak SD Kelas 2", k2SubjectNames);
+        Assert.Contains("Al-Qur'an Hadits SD Kelas 2", k2SubjectNames);
+        Assert.Contains("Informatika (TIK) SD Kelas 2", k2SubjectNames);
+        Assert.DoesNotContain(k2SubjectNames, s => s.Contains("Kelas 1") || s.Contains("Kelas 3"));
+
         // Namun jika meminta grade=* (Semua Kelas), mapel kelas lainnya tampil termasuk mapel generik SD
         var allSubRes = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=*");
         var allSubjectNames = allSubRes.GetProperty("subjects").EnumerateArray()
