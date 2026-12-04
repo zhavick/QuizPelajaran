@@ -123,6 +123,20 @@ var QuizAuth = (function () {
     if (ev && ev.preventDefault) ev.preventDefault();
     QuizApp.hideAlert();
 
+    var passwordVal = QuizApi.byId('reg-password').value;
+    var confirmEl = QuizApi.byId('reg-password-confirm');
+    var confirmVal = confirmEl ? confirmEl.value : passwordVal;
+
+    if (passwordVal.length < 6) {
+      QuizApp.showAlert('Password minimal 6 karakter.', 'error');
+      return false;
+    }
+    if (passwordVal !== confirmVal) {
+      QuizApp.showAlert('Konfirmasi password tidak sama dengan password. Mohon ketik ulang dengan benar.', 'error');
+      if (confirmEl && confirmEl.focus) confirmEl.focus();
+      return false;
+    }
+
     var eduLevel = (_accessMode === 'UMUM') ? 'UMUM' : QuizApi.byId('reg-level').value;
     var gradeNum = 0;
     if (_accessMode !== 'UMUM') {
@@ -135,7 +149,8 @@ var QuizAuth = (function () {
       fullName: QuizApi.byId('reg-name').value,
       phone: QuizApi.byId('reg-phone').value,
       email: QuizApi.byId('reg-email').value,
-      password: QuizApi.byId('reg-password').value,
+      password: passwordVal,
+      confirmPassword: confirmVal,
       educationLevel: eduLevel,
       gradeLevel: gradeNum
     };
@@ -194,9 +209,11 @@ var QuizAuth = (function () {
     } else {
       grade = String(defaultGradeForLevel(lvl));
     }
+    var pubCfg = (QuizApp && QuizApp.getPublicConfig) ? QuizApp.getPublicConfig() : null;
+    var defaultSchool = (pubCfg && pubCfg.schoolNameDefault) ? pubCfg.schoolNameDefault : 'SDIT Darul Hikmah';
     QuizApi.byId('prof-level-display').value = lvl;
     QuizApi.byId('prof-grade').value = grade;
-    QuizApi.byId('prof-school').value = (user && user.schoolName) ? user.schoolName : 'SDIT Darul Hikmah';
+    QuizApi.byId('prof-school').value = (user && user.schoolName) ? user.schoolName : defaultSchool;
     QuizApi.byId('prof-teacher').value = (user && user.homeroomTeacher) ? user.homeroomTeacher : '';
     QuizApi.byId('profile-sync-banner').className = 'info-banner hidden';
   }

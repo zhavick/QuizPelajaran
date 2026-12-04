@@ -65,7 +65,7 @@ var QuizGame = (function () {
     }, 1000);
   }
 
-  function start(subjectId, chapterId, questionCount) {
+  function start(subjectId, chapterId, questionCount, mode) {
     QuizApp.hideAlert();
     stopCountdown();
     _nextChapter = null;
@@ -74,6 +74,9 @@ var QuizGame = (function () {
     var url = '/quiz/api/play?subjectId=' + subjectId + '&chapterId=' + chapterId;
     if (_requestedQuestionCount > 0) {
       url += '&questionCount=' + _requestedQuestionCount;
+    }
+    if (mode) {
+      url += '&mode=' + encodeURIComponent(mode);
     }
     QuizApi.request('GET', url, null, function (err, data) {
       if (err) {
@@ -441,6 +444,10 @@ var QuizGame = (function () {
     start(_nextChapter.subjectId, _nextChapter.chapterId, _requestedQuestionCount);
   }
 
+  function startFinalExam(subjectId) {
+    start(subjectId, 0, 0, 'final_exam');
+  }
+
   function confirmExit() {
     stopBlink();
     if (window.confirm('Yakin ingin keluar dari kuis ini? Progres sesi berjalan tidak akan disimpan.')) {
@@ -451,6 +458,7 @@ var QuizGame = (function () {
 
   return {
     start: start,
+    startFinalExam: startFinalExam,
     pickOption: pickOption,
     submitEssay: submitEssay,
     nextQuestion: nextQuestion,

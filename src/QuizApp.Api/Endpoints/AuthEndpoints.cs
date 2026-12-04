@@ -9,12 +9,24 @@ public static class AuthEndpoints
 {
     public static void Map(WebApplication app)
     {
+        app.MapGet("/quiz/api/config/public", GetPublicConfig);
         app.MapPost("/quiz/api/auth/register", Register);
         app.MapPost("/quiz/api/auth/login", Login);
         app.MapGet("/quiz/api/profile", GetProfile);
         app.MapGet("/quiz/api/profile/stats", GetProfileStats);
         app.MapPut("/quiz/api/profile/school", UpdateSchoolProfile);
         app.MapPost("/quiz/api/profile/graduate", ReportGraduation);
+    }
+
+    private static IResult GetPublicConfig(Db db)
+    {
+        return Results.Ok(new
+        {
+            appName = AppSettingsService.GetString(db, "app_name", "QuizPelajaran — SDIT Darul Hikmah"),
+            schoolNameDefault = AppSettingsService.GetString(db, "school_name_default", "SDIT Darul Hikmah"),
+            allowRegistration = AppSettingsService.GetBool(db, "allow_registration", true),
+            maintenanceMode = AppSettingsService.GetBool(db, "maintenance_mode", false)
+        });
     }
 
     private static IResult Register(HttpRequest httpReq, RegisterRequest req, Db db, TokenService tokens, IClock clock)
@@ -36,6 +48,8 @@ public static class AuthEndpoints
             return Results.BadRequest(new { error = "Format email tidak valid." });
         if (password.Length < 6)
             return Results.BadRequest(new { error = "Password minimal 6 karakter." });
+        if (req.ConfirmPassword != null && !string.Equals(password, req.ConfirmPassword, StringComparison.Ordinal))
+            return Results.BadRequest(new { error = "Konfirmasi password tidak cocok dengan password." });
         if (!LevelRules.IsValidLevel(level))
             return Results.BadRequest(new { error = "Jenjang harus dipilih: SD, SMP, SMA, atau UMUM." });
 

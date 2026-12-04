@@ -30,27 +30,17 @@ var QuizMenu = (function () {
     var user = QuizApi.getStoredUser();
     if (!user) return;
 
-    syncGradeFilterOptions(user.educationLevel || 'SD');
     updateGreeting(user);
     QuizApi.byId('subject-list').innerHTML = '<p style="padding:16px;">Memuat mata pelajaran...</p>';
     QuizApi.byId('chapter-section').className = 'section-box hidden';
 
-    var filterEl = QuizApi.byId('menu-grade-filter');
-    var selectedGrade = '*';
+    // User siswa / menggunakan kelas tidak menampilkan dropdown "Tampilan Kelas"
+    var filterWrap = QuizApi.byId('menu-grade-filter-wrap');
+    if (filterWrap) filterWrap.className = 'hidden';
 
-    if (typeof overrideGrade !== 'undefined') {
-      selectedGrade = overrideGrade;
-      if (filterEl) filterEl.value = overrideGrade;
-    } else if (filterEl) {
-      if (!filterEl.getAttribute('data-loaded')) {
-        filterEl.setAttribute('data-loaded', '1');
-        selectedGrade = (user.gradeLevel && user.gradeLevel > 0) ? String(user.gradeLevel) : '*';
-        filterEl.value = selectedGrade;
-      } else {
-        selectedGrade = filterEl.value;
-      }
-    } else if (user.gradeLevel && user.gradeLevel > 0) {
-      selectedGrade = String(user.gradeLevel);
+    var selectedGrade = (user.gradeLevel && user.gradeLevel > 0) ? String(user.gradeLevel) : '*';
+    if (typeof overrideGrade !== 'undefined' && overrideGrade !== null && overrideGrade !== '') {
+      selectedGrade = String(overrideGrade);
     }
 
     var url = '/quiz/api/subjects' + (selectedGrade ? '?grade=' + encodeURIComponent(selectedGrade) : '');
@@ -60,7 +50,11 @@ var QuizMenu = (function () {
         return;
       }
       _subjects = data.subjects || [];
-      QuizApi.byId('menu-level-badge').innerHTML = QuizApi.escapeHtml(data.level);
+      var badgeText = data.level || (user.educationLevel || 'SD');
+      if (user.gradeLevel && user.gradeLevel > 0) {
+        badgeText = badgeText + ' - Kelas ' + user.gradeLevel;
+      }
+      QuizApi.byId('menu-level-badge').innerHTML = QuizApi.escapeHtml(badgeText);
       renderLives(data.lives);
       renderSubjects();
     });
@@ -77,9 +71,18 @@ var QuizMenu = (function () {
     var btnAll = QuizApi.byId('tab-sem-all');
     var btn1 = QuizApi.byId('tab-sem-1');
     var btn2 = QuizApi.byId('tab-sem-2');
+    var btnFinal = QuizApi.byId('tab-sem-final');
     if (btnAll) btnAll.className = (view === 'all') ? 'btn btn-orange btn-sm' : 'btn btn-sky btn-sm';
     if (btn1) btn1.className = (view === 1) ? 'btn btn-orange btn-sm' : 'btn btn-sky btn-sm';
-    if (btn2) btn2.className = (view === 2) ? 'btn btn-purple btn-sm' : 'btn btn-sky btn-sm';
+    if (btn2) btn2.className = (view === 2) ? 'btn btn-orange btn-sm' : 'btn btn-purple btn-sm';
+    if (btnFinal) btnFinal.className = (view === 'final') ? 'btn btn-orange btn-sm' : 'btn btn-green btn-sm';
+
+    if (view === 'final') {
+      var chSec = QuizApi.byId('chapter-section');
+      if (chSec) chSec.className = 'section-box hidden';
+      renderSubjects();
+      return;
+    }
 
     if (view === 1 || view === 2) {
       _selectedSemester = view;
@@ -141,14 +144,46 @@ var QuizMenu = (function () {
     return html;
   }
 
+  function renderFinalExamCards() {
+    var html = '';
+    for (var i = 0; i < _subjects.length; i++) {
+      var s = _subjects[i];
+      var colorClass = 'sub-color-' + (i % 6);
+      var totalCh = (s.sem1Chapters || 0) + (s.sem2Chapters || 0);
+      var totalDone = (s.sem1Completed || 0) + (s.sem2Completed || 0);
+      html += '<div class="subject-card ' + colorClass + '" onclick="QuizGame.startFinalExam(' + s.id + ')" style="cursor:pointer;">';
+      html += '<div style="margin-bottom:6px;"><span class="pill pill-green" style="font-size:11px;padding:2px 8px;">&#127891; Ujian Akhir (Ganjil + Genap)</span></div>';
+      html += '<div class="subject-name">' + QuizApi.escapeHtml(s.name) + '</div>';
+      html += '<div class="subject-meta">Rangkuman Acak Semester 1 &amp; 2</div>';
+      html += '<div class="subject-meta">Progres Bab: ' + totalDone + '/' + totalCh + ' Tuntas</div>';
+      html += '<div style="margin-top:8px;"><span class="btn btn-sm" style="background:#FFFFFF;color:#0F766E;font-weight:bold;padding:4px 10px;border-radius:6px;display:inline-block;font-size:12px;">Mulai Ujian Akhir &raquo;</span></div>';
+      html += '</div>';
+    }
+    return html;
+  }
+
   function renderSubjects() {
     var wrap = QuizApi.byId('subject-list');
     if (_subjects.length === 0) {
-      wrap.innerHTML = '<p style="padding:16px;">Belum ada mata pelajaran untuk pilihan ini. Pilih tanda bintang (*) untuk menampilkan semua kelas.</p>';
+      wrap.innerHTML = '<p style="padding:16px;">Belum ada mata pelajaran untuk kelas kamu saat ini.</p>';
       return;
     }
 
     var html = '';
+    if (_semesterView === 'final') {
+      html += '<div class="semester-block">';
+      html += '  <div class="semester-header-bar clearfix" style="background:#ECFDF5;border-left:5px solid #10B981;">';
+      html += '    <span class="semester-pill" style="background:#059669;color:#FFFFFF;">&#127891; UJIAN AKHIR (SEMESTER 1 + SEMESTER 2)</span>';
+      html += '    <span class="semester-note">Pilih mata pelajaran untuk mengerjakan kuis rangkuman soal acak dari Semester Ganjil &amp; Semester Genap!</span>';
+      html += '  </div>';
+      html += '  <div class="subject-grid clearfix">';
+      html += renderFinalExamCards();
+      html += '  </div>';
+      html += '</div>';
+      wrap.innerHTML = html;
+      return;
+    }
+
     if (_semesterView === 1 || _semesterView === 'all') {
       html += '<div class="semester-block">';
       html += '  <div class="semester-header-bar ganjil-bar clearfix">';
@@ -211,6 +246,14 @@ var QuizMenu = (function () {
     if (_selectedSubject) {
       loadChapters(_selectedSubject.id, _selectedSemester);
     }
+  }
+
+  function startSelectedFinalExam() {
+    if (!_selectedSubject) {
+      QuizApp.showAlert('Pilih mata pelajaran terlebih dahulu untuk memulai Ujian Akhir.', 'info');
+      return;
+    }
+    QuizGame.startFinalExam(_selectedSubject.id);
   }
 
   function loadChapters(subjectId, semester) {
@@ -579,6 +622,7 @@ var QuizMenu = (function () {
     selectSubjectAndSemester: selectSubjectAndSemester,
     selectSubject: selectSubject,
     selectSemester: selectSemester,
+    startSelectedFinalExam: startSelectedFinalExam,
     renderLives: renderLives,
     refreshLives: refreshLives,
     topUpLives: topUpLives

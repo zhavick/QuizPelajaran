@@ -1,6 +1,38 @@
 /* Pure ES5 App Router & Level-Adaptive Theme Controller (SD, SMP, SMA, UMUM) */
 var QuizApp = (function () {
   var VIEWS = ['view-welcome', 'view-profile', 'view-menu', 'view-umum-dashboard', 'view-graduate', 'view-play', 'view-result', 'view-hof'];
+  var _publicConfig = {
+    appName: 'QuizPelajaran — SDIT Darul Hikmah',
+    schoolNameDefault: 'SDIT Darul Hikmah',
+    allowRegistration: true,
+    maintenanceMode: false
+  };
+
+  function getPublicConfig() {
+    return _publicConfig;
+  }
+
+  function applyPublicConfig(cfg) {
+    if (!cfg) return;
+    if (cfg.appName) _publicConfig.appName = cfg.appName;
+    if (cfg.schoolNameDefault) _publicConfig.schoolNameDefault = cfg.schoolNameDefault;
+    if (typeof cfg.allowRegistration !== 'undefined') _publicConfig.allowRegistration = !!cfg.allowRegistration;
+    if (typeof cfg.maintenanceMode !== 'undefined') _publicConfig.maintenanceMode = !!cfg.maintenanceMode;
+
+    document.title = _publicConfig.appName;
+    var badge = QuizApi.byId('brand-app-badge');
+    if (badge) badge.innerHTML = '&#9733; ' + QuizApi.escapeHtml(_publicConfig.appName);
+    var welcomeTitle = QuizApi.byId('welcome-app-title');
+    if (welcomeTitle) welcomeTitle.innerHTML = 'Selamat Datang di ' + QuizApi.escapeHtml(_publicConfig.appName) + '!';
+  }
+
+  function loadPublicConfig() {
+    QuizApi.request('GET', '/quiz/api/config/public', null, function (err, data) {
+      if (!err && data) {
+        applyPublicConfig(data);
+      }
+    });
+  }
 
   function applyTheme(level) {
     var cls = 'theme-sd';
@@ -149,6 +181,7 @@ var QuizApp = (function () {
   }
 
   function boot() {
+    loadPublicConfig();
     var token = QuizApi.getToken();
     if (!token) {
       applyTheme('SD');
@@ -169,6 +202,8 @@ var QuizApp = (function () {
   }
 
   return {
+    getPublicConfig: getPublicConfig,
+    applyPublicConfig: applyPublicConfig,
     applyTheme: applyTheme,
     updateTopBar: updateTopBar,
     showView: showView,

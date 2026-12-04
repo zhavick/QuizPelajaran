@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <title>Petualangan Kuis Pintar - SDIT Darul Hikmah</title>
-  <link rel="stylesheet" href="/quiz/css/style.css?v=20261206">
+  <title>Petualangan Kuis Pintar</title>
+  <link rel="stylesheet" href="/quiz/css/style.css?v=20261207">
 </head>
 <body class="theme-sd">
   <div id="app-shell" class="app-shell">
@@ -14,7 +14,7 @@
     <!-- ==================== HEADER UTAMA ==================== -->
     <div id="top-bar" class="top-bar clearfix">
       <div class="top-bar-left">
-        <span class="brand-badge">&#9733; KUIS PINTAR SDIT DARUL HIKMAH</span>
+        <span id="brand-app-badge" class="brand-badge">&#9733; KUIS PINTAR</span>
         <span id="top-user-info" class="top-user-info"></span>
       </div>
       <div class="top-bar-right" id="top-bar-actions">
@@ -47,7 +47,7 @@
       <div id="mode-choice-panel">
         <div class="welcome-hero" style="float:none;width:100%;margin:0 0 16px 0;">
           <div class="mascot-circle">&#127891;</div>
-          <h1 class="hero-title">Selamat Datang di Petualangan Kuis Pintar!</h1>
+          <h1 id="welcome-app-title" class="hero-title">Selamat Datang di Petualangan Kuis Pintar!</h1>
           <p class="hero-subtitle">Pilih jenis akses belajar yang ingin kamu mulai terlebih dahulu:</p>
         </div>
 
@@ -123,6 +123,10 @@
             <div class="form-group">
               <label for="reg-password">Password (Minimal 6 karakter)</label>
               <input type="password" id="reg-password" class="form-input" placeholder="Buat password rahasia" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-password-confirm">Konfirmasi Password (Ketik Ulang)</label>
+              <input type="password" id="reg-password-confirm" class="form-input" placeholder="Ketik ulang password yang sama" required>
             </div>
             <div id="reg-school-fields">
               <div class="form-group">
@@ -229,7 +233,7 @@
       <div class="section-box">
         <div class="clearfix" style="margin-bottom: 12px;">
           <h3 class="section-title" style="float: left; margin-bottom: 0;">&#128214; Mata Pelajaran Jenjang <span id="menu-level-badge" class="badge-level">SD</span></h3>
-          <div style="float: right;">
+          <div id="menu-grade-filter-wrap" class="hidden" style="float: right;">
             <label for="menu-grade-filter" style="font-weight: bold; margin-right: 6px; font-size: 13px;">Tampilan Kelas:</label>
             <select id="menu-grade-filter" class="form-input" style="display: inline-block; width: auto; padding: 4px 8px; font-size: 13px;" onchange="QuizMenu.onGradeFilterChange()">
               <option value="*">* (Semua Kelas)</option>
@@ -243,12 +247,13 @@
           </div>
         </div>
 
-        <!-- Pembagian Batas Semester Ganjil & Genap -->
+        <!-- Pembagian Batas Semester Ganjil, Genap & Ujian Akhir -->
         <div class="semester-filter-tabs clearfix">
           <span style="font-weight: bold; margin-right: 8px; font-size: 13px; color: #334155;">Pilih Semester:</span>
           <button type="button" id="tab-sem-all" class="btn btn-orange btn-sm" onclick="QuizMenu.setSemesterView('all')" style="margin: 2px 4px; font-weight: bold;">&#128197; Semua Semester</button>
           <button type="button" id="tab-sem-1" class="btn btn-sky btn-sm" onclick="QuizMenu.setSemesterView(1)" style="margin: 2px 4px; font-weight: bold;">&#128216; Semester 1 (Ganjil)</button>
           <button type="button" id="tab-sem-2" class="btn btn-purple btn-sm" onclick="QuizMenu.setSemesterView(2)" style="margin: 2px 4px; font-weight: bold;">&#128217; Semester 2 (Genap)</button>
+          <button type="button" id="tab-sem-final" class="btn btn-green btn-sm" onclick="QuizMenu.setSemesterView('final')" style="margin: 2px 4px; font-weight: bold;">&#127891; Ujian Akhir (Ganjil + Genap)</button>
         </div>
 
         <div id="subject-list" class="clearfix"></div>
@@ -260,6 +265,7 @@
           <div class="semester-tabs">
             <button type="button" id="sem-btn-1" class="btn btn-sky btn-sm" onclick="QuizMenu.selectSemester(1)">Semester 1 (Ganjil)</button>
             <button type="button" id="sem-btn-2" class="btn btn-purple btn-sm" onclick="QuizMenu.selectSemester(2)">Semester 2 (Genap)</button>
+            <button type="button" id="sem-btn-final" class="btn btn-green btn-sm" onclick="QuizMenu.startSelectedFinalExam()">&#127891; Ujian Akhir</button>
           </div>
         </div>
         <div id="chapter-list"></div>
@@ -496,11 +502,11 @@
   </div>
 
   <!-- Pure ES5 Scripts (Kompatibel iPad 1 Safari iOS 5.1.1) -->
-  <script src="/quiz/js/api.js?v=20261206"></script>
-  <script src="/quiz/js/auth.js?v=20261206"></script>
-  <script src="/quiz/js/menu.js?v=20261206"></script>
-  <script src="/quiz/js/game.js?v=20261206"></script>
-  <script src="/quiz/js/hall-of-fame.js?v=20261206"></script>
-  <script src="/quiz/js/app.js?v=20261206"></script>
+  <script src="/quiz/js/api.js?v=20261207"></script>
+  <script src="/quiz/js/auth.js?v=20261207"></script>
+  <script src="/quiz/js/menu.js?v=20261207"></script>
+  <script src="/quiz/js/game.js?v=20261207"></script>
+  <script src="/quiz/js/hall-of-fame.js?v=20261207"></script>
+  <script src="/quiz/js/app.js?v=20261207"></script>
 </body>
 </html>

@@ -256,7 +256,11 @@
       $('st-students').textContent = formatNumber(d.students);
       $('st-plays').textContent = formatNumber(d.plays);
       $('st-audits').textContent = formatNumber(d.auditLogs ?? 0);
-      if (d.appName) $('brand-app-name').textContent = d.appName;
+      if (d.appName) {
+        $('brand-app-name').textContent = d.appName;
+        document.title = `Panel Admin — ${d.appName}`;
+        if ($('admin-login-app-title')) $('admin-login-app-title').textContent = `${d.appName} — Admin`;
+      }
       $('ov-maintenance-badge').classList.toggle('hidden', !d.maintenanceMode);
 
       renderDatabaseStats(d.databaseStats);
@@ -1258,6 +1262,21 @@
     await loadOverview();
     await loadMasterDropdowns();
   }
+
+  async function loadPublicAppName() {
+    try {
+      const res = await fetch('/quiz/api/config/public');
+      if (!res.ok) return;
+      const cfg = await res.json();
+      if (cfg && cfg.appName) {
+        document.title = `Panel Admin — ${cfg.appName}`;
+        if ($('brand-app-name')) $('brand-app-name').textContent = cfg.appName;
+        if ($('admin-login-app-title')) $('admin-login-app-title').textContent = `${cfg.appName} — Admin`;
+      }
+    } catch { /* ignore */ }
+  }
+
+  loadPublicAppName();
 
   if (getToken()) {
     enterApp();

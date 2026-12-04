@@ -8,7 +8,8 @@ public sealed record RegisterRequest(
     string Email,
     string Password,
     string EducationLevel,
-    int? GradeLevel = null);
+    int? GradeLevel = null,
+    string? ConfirmPassword = null);
 
 public sealed record LoginRequest(
     string Identifier,

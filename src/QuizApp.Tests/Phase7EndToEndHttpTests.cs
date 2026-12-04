@@ -556,14 +556,34 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Contains("id=\"hud-timer\"", gameHtml);
         Assert.Contains("id=\"result-tier-promo\"", gameHtml);
         Assert.Contains("id=\"view-graduate\"", gameHtml);
+        Assert.Contains("id=\"reg-password-confirm\"", gameHtml);
+        Assert.Contains("id=\"brand-app-badge\"", gameHtml);
+        Assert.Contains("id=\"welcome-app-title\"", gameHtml);
+        Assert.Contains("id=\"menu-grade-filter-wrap\" class=\"hidden\"", gameHtml);
+        Assert.Contains("id=\"tab-sem-final\"", gameHtml);
+        Assert.Contains("id=\"sem-btn-final\"", gameHtml);
 
         // 14. Informasi Kelulusan & Kenaikan Jenjang Otomatis (SD Kelas 6 -> SMP Kelas 7 -> ... -> SMA Kelas 12 -> UMUM)
+        // 14a. Uji validasi Confirm Password (ketidakcocokan harus ditolak 400 BadRequest)
+        var regMismatchRes = await _http.PostAsJsonAsync("/quiz/api/auth/register", new
+        {
+            fullName = "Raka Salah Konfirmasi",
+            phone = "081900009999",
+            email = "raka.mismatch@example.com",
+            password = "password123",
+            confirmPassword = "password999",
+            educationLevel = "SD",
+            gradeLevel = 6
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, regMismatchRes.StatusCode);
+
         var regGradRes = await _http.PostAsJsonAsync("/quiz/api/auth/register", new
         {
             fullName = "Raka Lulus SD",
             phone = "081900009876",
             email = "raka.lulus@example.com",
             password = "password123",
+            confirmPassword = "password123",
             educationLevel = "SD",
             gradeLevel = 6
         });
@@ -604,6 +624,49 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         var smpSubjects = await gradHttp.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=7");
         Assert.Equal("SMP", smpSubjects.GetProperty("level").GetString());
         Assert.True(smpSubjects.GetProperty("subjects").GetArrayLength() >= 1);
+
+        // 15. Ujian Akhir (Rangkuman acak Semester 1 Ganjil + Semester 2 Genap untuk siswa)
+        var firstSmpSubId = smpSubjects.GetProperty("subjects")[0].GetProperty("id").GetInt64();
+        var finalExamRes = await gradHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstSmpSubId}&chapterId=0&mode=final_exam");
+        Assert.True(finalExamRes.GetProperty("isFinalExam").GetBoolean());
+        var finalSemesters = finalExamRes.GetProperty("semestersIncluded").EnumerateArray().Select(x => x.GetInt32()).ToList();
+        Assert.Contains(1, finalSemesters);
+        Assert.Contains(2, finalSemesters);
+        Assert.True(finalExamRes.GetProperty("questions").GetArrayLength() >= 4);
+
+        var finalFinishRes = await gradHttp.PostAsJsonAsync("/quiz/api/play/finish", new
+        {
+            sessionId = finalExamRes.GetProperty("sessionId").GetString()
+        });
+        Assert.Equal(HttpStatusCode.OK, finalFinishRes.StatusCode);
+        var finalFinishJson = await finalFinishRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(finalFinishJson.GetProperty("isFinalExam").GetBoolean());
+
+        // 16. Konfigurasi Nama Aplikasi Dinamis (Admin -> Public Config)
+        var pubBefore = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/config/public");
+        var origAppName = pubBefore.GetProperty("appName").GetString()!;
+        Assert.False(string.IsNullOrWhiteSpace(origAppName));
+
+        var updAppName = await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
+        {
+            settings = new Dictionary<string, string>
+            {
+                ["app_name"] = "Akademi Cerdas Nusantara"
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, updAppName.StatusCode);
+
+        var pubAfter = await _http.GetFromJsonAsync<JsonElement>("/quiz/api/config/public");
+        Assert.Equal("Akademi Cerdas Nusantara", pubAfter.GetProperty("appName").GetString());
+
+        // Kembalikan nama aplikasi semula
+        await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
+        {
+            settings = new Dictionary<string, string>
+            {
+                ["app_name"] = origAppName
+            }
+        });
     }
 
     private static int GetFreePort()

@@ -19,6 +19,7 @@ public static class PlayEndpoints
         long subjectId,
         long chapterId,
         int? questionCount,
+        string? mode,
         Db db,
         TokenService tokens,
         QuizSessionStore sessions,
@@ -67,13 +68,28 @@ public static class PlayEndpoints
             }, statusCode: 403);
 
         var isGeneral = LevelRules.IsGeneralLevel(subject.S("level_name"));
+        var isFinalExam = !isGeneral && string.Equals(mode, "final_exam", StringComparison.OrdinalIgnoreCase);
         var umumShowTopics = isGeneral && AppSettingsService.GetBool(db, "umum_show_topics", false);
 
         // Validasi bab:
-        // - Jika UMUM & umum_show_topics == false (1 topik umum): abaikan chapter spesifik dan gunakan topik utama kategori sambil mengacak SEMUA soal di kategori tsb.
-        // - Jika UMUM & umum_show_topics == true: spesifik pada chapterId yang dipilih user.
+        // - Jika UMUM & umum_show_topics == false (1 topik umum): abaikan chapter spesifik dan acak seluruh soal kategori tsb.
+        // - Jika mode == final_exam (Ujian Akhir siswa): ambil bab jangkar terakhir mapel tsb & rangkum acak soal Semester 1 + Semester 2.
+        // - Selain itu: spesifik pada chapterId yang dipilih user.
         Dictionary<string, object?>? chapter;
-        if (isGeneral && (!umumShowTopics || chapterId <= 0))
+        if (isFinalExam)
+        {
+            chapter = conn.QueryOne(
+                """
+                SELECT id, subject_id, semester, semester_period, chapter_number, title
+                FROM chapters
+                WHERE subject_id = @subjectId AND is_active = 1
+                ORDER BY semester DESC, chapter_number DESC, id DESC
+                LIMIT 1
+                """,
+                new { subjectId });
+            if (chapter != null) chapterId = chapter.L("id");
+        }
+        else if (isGeneral && (!umumShowTopics || chapterId <= 0))
         {
             chapter = conn.QueryOne(
                 """
@@ -182,6 +198,57 @@ public static class PlayEndpoints
                 ordered.Add((picked[i], stg));
             }
         }
+        else if (isFinalExam)
+        {
+            // Ujian Akhir: rangkuman acak dari Semester 1 (Ganjil) DAN Semester 2 (Genap) pada mata pelajaran yang sama
+            var allRows = conn.Query(
+                """
+                SELECT q.id, q.type, q.question_text, q.image_url, q.options_json, q.answer_key, q.points, ch.semester
+                FROM questions q
+                JOIN chapters ch ON ch.id = q.chapter_id
+                WHERE q.subject_id = @subjectId AND ch.is_active = 1
+                """,
+                new { subjectId });
+
+            if (allRows.Count == 0)
+                return Results.NotFound(new { error = "Belum ada soal pada mata pelajaran ini untuk Ujian Akhir." });
+
+            var pgLimit = Math.Max(1, subject.I("pg_count"));
+            var essayLimit = Math.Max(0, subject.I("essay_count"));
+
+            List<Dictionary<string, object?>> PickBalancedAcrossSemesters(List<Dictionary<string, object?>> src, int target)
+            {
+                if (target <= 0 || src.Count == 0) return new List<Dictionary<string, object?>>();
+                var s1 = src.Where(r => r.I("semester") == 1).OrderBy(_ => rng.Next()).ToList();
+                var s2 = src.Where(r => r.I("semester") == 2).OrderBy(_ => rng.Next()).ToList();
+                var halfTarget = target / 2;
+                var picked1 = s1.Take(halfTarget).ToList();
+                var picked2 = s2.Take(target - picked1.Count).ToList();
+                var combined = picked1.Concat(picked2).ToList();
+                if (combined.Count < target)
+                {
+                    var used = new HashSet<long>(combined.Select(x => x.L("id")));
+                    foreach (var extra in src.OrderBy(_ => rng.Next()))
+                    {
+                        if (combined.Count >= target) break;
+                        if (used.Add(extra.L("id"))) combined.Add(extra);
+                    }
+                }
+                return combined.OrderBy(_ => rng.Next()).ToList();
+            }
+
+            var pgPool = allRows.Where(r => r.S("type") is "multiple_choice" or "true_false").ToList();
+            var esPool = allRows.Where(r => r.S("type") == "essay").ToList();
+
+            var pgSelected = PickBalancedAcrossSemesters(pgPool, pgLimit);
+            var esSelected = PickBalancedAcrossSemesters(esPool, essayLimit);
+
+            var stage1Count = (int)Math.Ceiling(pgSelected.Count / 2.0);
+            for (var i = 0; i < pgSelected.Count; i++)
+                ordered.Add((pgSelected[i], i < stage1Count ? 1 : 2));
+            foreach (var r in esSelected)
+                ordered.Add((r, 3));
+        }
         else
         {
             // Ambil soal khusus dari chapterId ini (tidak pernah tercampur periode semester lain)
@@ -273,9 +340,9 @@ public static class PlayEndpoints
                 Points: points));
         }
 
-        var sessionChapterTitle = (isGeneral && !umumShowTopics)
-            ? "Semua Topik (Acak Profesional)"
-            : chapter.S("title");
+        var sessionChapterTitle = isFinalExam
+            ? "Ujian Akhir (Rangkuman Semester 1 & 2)"
+            : ((isGeneral && !umumShowTopics) ? "Semua Topik (Acak Profesional)" : chapter.S("title"));
 
         var session = new ActiveQuizSession
         {
@@ -294,6 +361,7 @@ public static class PlayEndpoints
             RequestedQuestionCount = requestedCount,
             StarMultiplier = starMultiplier,
             ShowTopicsMode = umumShowTopics,
+            IsFinalExam = isFinalExam,
             DeductLifeOnWrong = deductLifeOnWrong,
             PassingScorePercent = passingScorePercent,
             CreatedAtUtc = now,
@@ -301,6 +369,10 @@ public static class PlayEndpoints
             Questions = activeQuestions
         };
         sessions.Add(session);
+
+        var semestersIncluded = isFinalExam
+            ? ordered.Select(x => x.Row.I("semester")).Where(s => s > 0).Distinct().OrderBy(s => s).ToArray()
+            : new[] { chapter.I("semester") };
 
         return Results.Ok(new
         {
@@ -315,11 +387,13 @@ public static class PlayEndpoints
             chapter = new
             {
                 id = chapter.L("id"),
-                semester = chapter.I("semester"),
-                semesterPeriod = chapter.S("semester_period"),
+                semester = isFinalExam ? 0 : chapter.I("semester"),
+                semesterPeriod = isFinalExam ? "final_exam" : chapter.S("semester_period"),
                 chapterNumber = chapter.I("chapter_number"),
                 title = sessionChapterTitle
             },
+            isFinalExam,
+            semestersIncluded,
             timeLimitSeconds,
             difficulty = activeDifficulty,
             showTopics = umumShowTopics,
@@ -536,33 +610,40 @@ public static class PlayEndpoints
                     nowStr
                 }, tx);
 
-            var prev = conn.QueryOne(
-                "SELECT best_stars, best_score FROM user_progress WHERE user_id=@userId AND chapter_id=@chapterId",
-                new { userId, chapterId = session.ChapterId }, tx);
+            if (!session.IsFinalExam)
+            {
+                var prev = conn.QueryOne(
+                    "SELECT best_stars, best_score FROM user_progress WHERE user_id=@userId AND chapter_id=@chapterId",
+                    new { userId, chapterId = session.ChapterId }, tx);
 
-            var prevStars = prev?.I("best_stars") ?? -1;
-            var prevScore = prev?.I("best_score") ?? -1;
-            isNewBest = starsEarned > prevStars || totalScore > prevScore;
+                var prevStars = prev?.I("best_stars") ?? -1;
+                var prevScore = prev?.I("best_score") ?? -1;
+                isNewBest = starsEarned > prevStars || totalScore > prevScore;
 
-            conn.Exec(
-                """
-                INSERT INTO user_progress (user_id, subject_id, chapter_id, best_stars, best_score, is_completed, completed_at)
-                VALUES (@userId, @subjectId, @chapterId, @starsEarned, @totalScore, 1, @nowStr)
-                ON CONFLICT(user_id, chapter_id) DO UPDATE SET
-                    best_stars = CASE WHEN excluded.best_stars > user_progress.best_stars THEN excluded.best_stars ELSE user_progress.best_stars END,
-                    best_score = CASE WHEN excluded.best_score > user_progress.best_score THEN excluded.best_score ELSE user_progress.best_score END,
-                    is_completed = 1,
-                    completed_at = @nowStr
-                """,
-                new
-                {
-                    userId,
-                    subjectId = session.SubjectId,
-                    chapterId = session.ChapterId,
-                    starsEarned,
-                    totalScore,
-                    nowStr
-                }, tx);
+                conn.Exec(
+                    """
+                    INSERT INTO user_progress (user_id, subject_id, chapter_id, best_stars, best_score, is_completed, completed_at)
+                    VALUES (@userId, @subjectId, @chapterId, @starsEarned, @totalScore, 1, @nowStr)
+                    ON CONFLICT(user_id, chapter_id) DO UPDATE SET
+                        best_stars = CASE WHEN excluded.best_stars > user_progress.best_stars THEN excluded.best_stars ELSE user_progress.best_stars END,
+                        best_score = CASE WHEN excluded.best_score > user_progress.best_score THEN excluded.best_score ELSE user_progress.best_score END,
+                        is_completed = 1,
+                        completed_at = @nowStr
+                    """,
+                    new
+                    {
+                        userId,
+                        subjectId = session.SubjectId,
+                        chapterId = session.ChapterId,
+                        starsEarned,
+                        totalScore,
+                        nowStr
+                    }, tx);
+            }
+            else
+            {
+                isNewBest = starsEarned >= 2;
+            }
 
             if (LevelRules.IsGeneralLevel(session.LevelName))
             {
@@ -582,8 +663,8 @@ public static class PlayEndpoints
             }
             lives = LifeService.Get(conn, userId, now);
 
-            // Jika mode Ilmu Umum tanpa topik (1 topik umum acak), tidak perlu saran bab berikutnya
-            if (!LevelRules.IsGeneralLevel(session.LevelName) || session.ShowTopicsMode)
+            // Jika mode Ilmu Umum tanpa topik atau Ujian Akhir, tidak perlu saran bab berikutnya
+            if (!session.IsFinalExam && (!LevelRules.IsGeneralLevel(session.LevelName) || session.ShowTopicsMode))
             {
                 // Cari sesi/bab berikutnya pada mata pelajaran yang sama yang belum selesai / belum ditempuh
                 var subjectChapters = conn.Query(
@@ -654,6 +735,7 @@ public static class PlayEndpoints
             chapterId = session.ChapterId,
             subjectName = session.SubjectName,
             chapterTitle = session.ChapterTitle,
+            isFinalExam = session.IsFinalExam,
             totalScore,
             starsEarned,
             baseStars,
