@@ -253,8 +253,8 @@
    * Perluasan `CHECK (education_level IN ('SD','SMP','SMA','UMUM','KULIAH'))` pada tabel `users` beserta migrasi otomatis tanpa kehilangan data untuk database eksisting.
    * Penambahan tabel ke-10 `user_graduations` untuk mencatat riwayat kelulusan & kenaikan kelas/jenjang siswa.
    * Penambahan `LevelRules.ComputeNextPromotion` (`SD 1→6 → SMP 7→9 → SMA 10→12 → UMUM`).
-2. **Bank Soal Ilmu Umum (240 Soal / 6 Kategori):**
-   * Seeding idempoten via `src/QuizApp.Api/Data/seed_ilmu_umum.csv` & salinan master `BankSoal/bank_soal_ilmu_umum_240_soal.csv` (6 kategori × 2 bab × 20 soal = 240 soal; 18 PG + 2 Esai + 2 gambar `.jpg` per bab).
+2. **Bank Soal Ilmu Umum (1.200 Soal / 200 Soal per Kategori × 6 Kategori):**
+   * Seeding idempoten via `src/QuizApp.Api/Data/seed_ilmu_umum.csv` & salinan master `BankSoal/bank_soal_ilmu_umum_1200_soal.csv` (6 kategori × 10 bab × 20 soal = 1.200 soal; tepat 180 PG + 20 Esai + 20 soal bergambar `.jpg` per kategori).
 3. **Alur Klien ES5 iPad 1 & API Baru (`AuthEndpoints.cs`, `CurriculumEndpoints.cs`, `/quiz/`):**
    * Layar pilihan awal 2 kartu: **1. Akses Ilmu Umum** vs **2. Pelajaran Berdasarkan Kelas**.
    * Akun `UMUM` langsung aktif (`profile_completed = 1`) menuju **Dashboard Ilmu Umum** (`view-umum-dashboard`) berisi Informasi Aturan, Statistik Nilai Pribadi, dan List Kategori Ilmu Umum (tema `.theme-umum`).
