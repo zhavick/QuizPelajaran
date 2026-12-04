@@ -231,11 +231,12 @@
    * Penambahan tabel `audit_logs` (`created_at`, `actor`, `module`, `action`, `entity_type`, `entity_id`, `summary`, `details`, `ip_address`) beserta helper pencatatan `AuditService`.
 3. **6 Modul Admin Terpadu (`AdminEndpoints.cs` + `wwwroot/quiz/admin/`):**
    * **Modul 1 — Pengelolaan User:** CRUD user lengkap, filter jenjang/kelas/pencarian, reset password, reset nyawa, reset progres/skor, serta kompatibilitas mundur rute `/students`.
-   * **Modul 2 — Audit Trail:** Riwayat aktivitas admin & pendaftaran user dengan filter modul/aksi/pencarian, export `.csv`, dan hapus log lama.
+   * **Modul 2 — Audit Trail:** Riwayat aktivitas admin & pendaftaran user dengan filter modul/aksi/pencarian, **3 chart visualisasi interaktif** (Aktivitas per Modul, Donut Distribusi Aksi, Tren Harian 14 Hari via `GET /quiz/api/admin/audit-logs/stats`), export `.csv`, dan hapus log lama.
    * **Modul 3 — Konfigurasi Aplikasi:** Kelola `app_settings` (termasuk enforcement runtime `allow_registration` pada `AuthEndpoints.cs`), ubah password admin berbasis PBKDF2, dan panel informasi sistem.
    * **Modul 4 — Import & Export:** Unduh template `.xlsx`/`.csv`, preview & commit 2-tahap (`.xlsx`/`.csv`/`.zip`), export bank soal (per mapel / semua), export rekap nilai siswa, dan export audit trail.
-   * **Modul 5 — Pengelolaan Master Data Quiz:** CRUD & toggle aktif/nonaktif untuk Kategori/Jenjang, Mata Pelajaran (`essay_mode`, `grade_level`), dan Bab Semester (`semester`, `semester_period`).
+   * **Modul 5 — Pengelolaan Master Data Quiz (TabPage):** Navigasi TabPage terpisah untuk Master Mata Pelajaran, Master Bab Semester, dan Master Jenjang/Kategori lengkap dengan CRUD & toggle aktif/nonaktif.
    * **Modul 6 — Pengelolaan Bank Soal Data Quiz:** Create/Edit/Delete soal PG/BS/Esai, filter lanjutan (jenjang, mapel, bab, tipe, status gambar, pencarian), auto-upload `.jpg` 600px, serta pemilih **Galeri Gambar Bawaan** (`GET /quiz/api/admin/images`).
+   * **Ringkasan Statistik Database & Pagination Universal:** Statistik Modul Database SQLite (versi, ukuran DB + WAL, journal mode, page count, rincian & proporsi seluruh 9 tabel via `databaseStats` & `GET /quiz/api/admin/database/stats`) pada halaman Ringkasan, serta **pagination universal** pada seluruh 9 tabel tabulasi di Panel Admin.
 
 ### Checklist Selesai Fase 9
 - [x] 9 tabel SQLite (`app_settings`, `audit_logs`, `categories`, `chapters`, `questions`, `scores`, `subjects`, `user_progress`, `users`) terverifikasi di `Phase1DatabaseTests`.

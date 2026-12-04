@@ -263,3 +263,270 @@ th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: 
 th { background: #f8fafc; font-weight: 700; color: #475569; }
 tr.row-err { background: #fef2f2; }
 tr.row-dup { background: #fffbeb; }
+
+/* Database Stats KPI & Proportion Bar */
+.db-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.db-kpi {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.db-kpi-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.db-kpi strong {
+  font-size: 16px;
+  color: var(--text);
+}
+.prop-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prop-bar-track {
+  flex: 1;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 99px;
+  overflow: hidden;
+  min-width: 70px;
+}
+.prop-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb, #3b82f6);
+  border-radius: 99px;
+}
+.prop-bar-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  min-width: 42px;
+  text-align: right;
+}
+
+/* Sub-Tab Navigation (TabPage Master Data Quiz) */
+.subtab-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 16px;
+  padding-bottom: 0;
+}
+.subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #e2e8f0;
+  color: #334155;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  padding: 10px 16px;
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+  margin-bottom: -2px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.subtab-btn:hover {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.subtab-btn.active {
+  background: var(--surface);
+  color: var(--primary);
+  border-color: var(--border);
+  border-top: 3px solid var(--primary);
+  border-bottom: 2px solid var(--surface);
+}
+.subtab-count {
+  background: #cbd5e1;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+.subtab-btn.active .subtab-count {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* Audit Trail Charts */
+.audit-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.chart-card {
+  margin-bottom: 0;
+}
+.chart-card-wide {
+  grid-column: 1 / -1;
+}
+@media (max-width: 900px) {
+  .audit-charts-grid { grid-template-columns: 1fr; }
+}
+.chart-body {
+  min-height: 150px;
+}
+.chart-empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 36px 12px;
+  font-size: 13px;
+}
+.hbar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.hbar-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 64px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.hbar-label {
+  font-weight: 700;
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hbar-track {
+  height: 14px;
+  background: #f1f5f9;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.hbar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+.hbar-val {
+  text-align: right;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+.donut-legend-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.donut-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #334155;
+}
+.donut-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.daily-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Pagination Bar (Universal untuk semua tabulasi) */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.pg-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.pg-info select {
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 12px;
+  background: #fff;
+  color: var(--text);
+}
+.pg-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pg-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pg-btn:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.pg-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.pg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pg-ellipsis {
+  padding: 0 4px;
+  color: var(--muted);
+}

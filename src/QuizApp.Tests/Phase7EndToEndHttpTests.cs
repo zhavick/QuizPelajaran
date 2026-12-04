@@ -387,15 +387,31 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
             settings = new Dictionary<string, string> { ["allow_registration"] = "true" }
         });
 
-        // 12e. Modul 2: Audit Trail (daftar log tercatat & export CSV berhasil)
+        // 12e. Modul 2: Audit Trail (daftar log tercatat, statistik chart & export CSV berhasil)
         var auditList = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/audit-logs?limit=50");
         Assert.True(auditList.GetArrayLength() >= 5);
+        var auditStats = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/audit-logs/stats");
+        Assert.True(auditStats.GetProperty("total").GetInt64() >= 5);
+        Assert.True(auditStats.GetProperty("byModule").GetArrayLength() >= 2);
+        Assert.True(auditStats.GetProperty("byAction").GetArrayLength() >= 2);
+        Assert.True(auditStats.GetProperty("byDate").GetArrayLength() >= 1);
+
         var auditExportRes = await adminHttp.GetAsync("/quiz/api/admin/audit-logs/export");
         Assert.Equal(HttpStatusCode.OK, auditExportRes.StatusCode);
         var auditCsv = await auditExportRes.Content.ReadAsStringAsync();
         Assert.Contains("waktu_utc,aktor,modul,aksi", auditCsv);
 
-        // 12f. Halaman HTML Admin memiliki ke-6 modul navigasi
+        // 12f. Statistik Modul Database pada Overview & Endpoint Khusus
+        var ovAdmin = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/overview");
+        var dbStats = ovAdmin.GetProperty("databaseStats");
+        Assert.Equal("SQLite", dbStats.GetProperty("engine").GetString());
+        Assert.Equal(9, dbStats.GetProperty("totalTables").GetInt32());
+        Assert.Equal(9, dbStats.GetProperty("tables").GetArrayLength());
+        Assert.True(dbStats.GetProperty("totalRows").GetInt64() > 0);
+        var dbStatsStandalone = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/database/stats");
+        Assert.Equal(9, dbStatsStandalone.GetProperty("totalTables").GetInt32());
+
+        // 12g. Halaman HTML Admin memiliki ke-6 modul navigasi, chart audit, DB stats, TabPage Master Data & pagination universal
         var adminPageHtml = await _http.GetStringAsync("/quiz/admin/");
         Assert.Contains("data-tab=\"users\"", adminPageHtml);
         Assert.Contains("data-tab=\"audit\"", adminPageHtml);
@@ -403,6 +419,18 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Contains("data-tab=\"import\"", adminPageHtml);
         Assert.Contains("data-tab=\"master\"", adminPageHtml);
         Assert.Contains("data-tab=\"questions\"", adminPageHtml);
+
+        Assert.Contains("id=\"chart-audit-module\"", adminPageHtml);
+        Assert.Contains("id=\"chart-audit-action\"", adminPageHtml);
+        Assert.Contains("id=\"chart-audit-daily\"", adminPageHtml);
+        Assert.Contains("id=\"tbody-db-tables\"", adminPageHtml);
+        Assert.Contains("data-master-tab=\"subjects\"", adminPageHtml);
+        Assert.Contains("data-master-tab=\"chapters\"", adminPageHtml);
+        Assert.Contains("data-master-tab=\"categories\"", adminPageHtml);
+        foreach (var pgId in new[] { "pg-db-tables", "pg-ov-audits", "pg-users", "pg-audit", "pg-import-preview", "pg-subjects", "pg-chapters", "pg-categories", "pg-questions" })
+        {
+            Assert.Contains($"id=\"{pgId}\"", adminPageHtml);
+        }
     }
 
     private static int GetFreePort()

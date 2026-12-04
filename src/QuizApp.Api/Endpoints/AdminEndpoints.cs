@@ -11,9 +11,10 @@ public static class AdminEndpoints
 {
     public static void Map(WebApplication app)
     {
-        // Auth & Overview
+        // Auth & Overview & Database Stats
         app.MapPost("/quiz/api/admin/login", AdminLogin);
         app.MapGet("/quiz/api/admin/overview", GetOverview);
+        app.MapGet("/quiz/api/admin/database/stats", GetDatabaseStats);
 
         // Modul 5: Master Data Quiz (Categories, Subjects, Chapters)
         app.MapGet("/quiz/api/admin/categories", GetCategories);
@@ -52,6 +53,7 @@ public static class AdminEndpoints
 
         // Modul 2: Audit Trail
         app.MapGet("/quiz/api/admin/audit-logs", GetAuditLogs);
+        app.MapGet("/quiz/api/admin/audit-logs/stats", GetAuditStats);
         app.MapGet("/quiz/api/admin/audit-logs/export", ExportAuditLogs);
         app.MapDelete("/quiz/api/admin/audit-logs", ClearAuditLogs);
 
@@ -93,7 +95,7 @@ public static class AdminEndpoints
             SELECT id, actor, module, action, summary, created_at
             FROM audit_logs
             ORDER BY id DESC
-            LIMIT 8
+            LIMIT 50
             """).Select(r => new
             {
                 id = r.L("id"),
@@ -103,6 +105,8 @@ public static class AdminEndpoints
                 summary = r.S("summary"),
                 createdAt = r.S("created_at")
             }).ToList();
+
+        var databaseStats = BuildDatabaseStats(db, conn);
 
         return Results.Ok(new
         {
@@ -116,8 +120,86 @@ public static class AdminEndpoints
             auditLogs = conn.Scalar<long>("SELECT COUNT(1) FROM audit_logs"),
             appName = AppSettingsService.GetString(db, "app_name", "QuizPelajaran — SDIT Darul Hikmah"),
             maintenanceMode = AppSettingsService.GetBool(db, "maintenance_mode", false),
+            databaseStats,
             recentAudits
         });
+    }
+
+    private static IResult GetDatabaseStats(HttpRequest req, Db db, TokenService tokens)
+    {
+        var err = AuthHelper.RequireAdmin(req, tokens);
+        if (err != null) return err;
+
+        using var conn = db.Open();
+        return Results.Ok(BuildDatabaseStats(db, conn));
+    }
+
+    private static object BuildDatabaseStats(Db db, SqliteConnection conn)
+    {
+        var sqliteVersion = conn.Scalar<string>("SELECT sqlite_version()") ?? "3.x";
+        var journalMode = (conn.Scalar<string>("PRAGMA journal_mode") ?? "wal").ToUpperInvariant();
+        var foreignKeys = conn.Scalar<long>("PRAGMA foreign_keys") == 1;
+        var pageSize = conn.Scalar<long>("PRAGMA page_size");
+        var pageCount = conn.Scalar<long>("PRAGMA page_count");
+        var freelistCount = conn.Scalar<long>("PRAGMA freelist_count");
+
+        var dbPath = db.DatabasePath;
+        long dbSizeBytes = File.Exists(dbPath) ? new FileInfo(dbPath).Length : pageSize * pageCount;
+        var walPath = dbPath + "-wal";
+        long walSizeBytes = File.Exists(walPath) ? new FileInfo(walPath).Length : 0;
+
+        var tableSpecs = new (string Name, string Module, string Description)[]
+        {
+            ("questions", "Bank Soal", "Butir soal PG, Benar/Salah, Esai & referensi gambar"),
+            ("chapters", "Master Data", "Bab kurikulum per mata pelajaran, semester 1/2 & UTS/UAS"),
+            ("subjects", "Master Data", "Daftar mata pelajaran, kuota PG/Esai & mode esai"),
+            ("categories", "Master Data", "Jenjang pendidikan (SD, SMP, SMA)"),
+            ("users", "Pengelolaan User", "Akun siswa, profil sekolah, jenjang, kelas & nyawa"),
+            ("user_progress", "Gameplay", "Rekor bintang terbaik & ketuntasan per bab"),
+            ("scores", "Gameplay", "Riwayat sesi bermain, skor & jawaban benar"),
+            ("audit_logs", "Audit Trail", "Catatan aktivitas admin, pendaftaran & impor/ekspor"),
+            ("app_settings", "Konfigurasi", "Pengaturan aplikasi & hash password admin PBKDF2")
+        };
+
+        var counts = tableSpecs.Select(t => new
+        {
+            name = t.Name,
+            module = t.Module,
+            description = t.Description,
+            rowCount = conn.Scalar<long>($"SELECT COUNT(1) FROM {t.Name}")
+        }).ToList();
+
+        var totalRows = counts.Sum(x => x.rowCount);
+        var tables = counts
+            .OrderByDescending(x => x.rowCount)
+            .ThenBy(x => x.name, StringComparer.Ordinal)
+            .Select(x => new
+            {
+                x.name,
+                x.module,
+                x.description,
+                x.rowCount,
+                percentage = totalRows > 0 ? Math.Round(x.rowCount * 100.0 / totalRows, 1) : 0.0
+            })
+            .ToList();
+
+        return new
+        {
+            engine = "SQLite",
+            sqliteVersion,
+            journalMode,
+            foreignKeys,
+            pageSize,
+            pageCount,
+            freelistCount,
+            dbFileName = Path.GetFileName(dbPath),
+            dbSizeBytes,
+            walSizeBytes,
+            totalSizeBytes = dbSizeBytes + walSizeBytes,
+            totalTables = tables.Count,
+            totalRows,
+            tables
+        };
     }
 
     // ==================== MODUL 5: MASTER DATA QUIZ (CATEGORIES / SUBJECTS / CHAPTERS) ====================
@@ -479,7 +561,7 @@ public static class AdminEndpoints
             where.Add("(q.image_url IS NULL OR TRIM(q.image_url) = '')");
         if (!string.IsNullOrWhiteSpace(search)) where.Add("LOWER(q.question_text) LIKE LOWER(@search)");
 
-        var take = Math.Clamp(limit ?? 200, 1, 500);
+        var take = Math.Clamp(limit ?? 5000, 1, 10000);
         var sql = $"""
             SELECT q.id, q.subject_id, s.name AS subject_name, c.name AS level_name,
                    q.chapter_id, ch.semester, ch.semester_period, ch.title AS chapter_title,
@@ -941,7 +1023,7 @@ public static class AdminEndpoints
         if (!string.IsNullOrWhiteSpace(search))
             where.Add("(LOWER(summary) LIKE LOWER(@search) OR LOWER(actor) LIKE LOWER(@search) OR LOWER(COALESCE(entity_type,'')) LIKE LOWER(@search))");
 
-        var take = Math.Clamp(limit ?? 150, 1, 500);
+        var take = Math.Clamp(limit ?? 1000, 1, 2000);
         using var conn = db.Open();
         var rows = conn.Query(
             $"""
@@ -971,6 +1053,73 @@ public static class AdminEndpoints
             ipAddress = r.SN("ip_address"),
             createdAt = r.S("created_at")
         }));
+    }
+
+    private static IResult GetAuditStats(
+        HttpRequest req,
+        string? module,
+        string? action,
+        string? search,
+        Db db,
+        TokenService tokens)
+    {
+        var err = AuthHelper.RequireAdmin(req, tokens);
+        if (err != null) return err;
+
+        var where = new List<string> { "1=1" };
+        if (!string.IsNullOrWhiteSpace(module)) where.Add("UPPER(module) = UPPER(@module)");
+        if (!string.IsNullOrWhiteSpace(action)) where.Add("UPPER(action) = UPPER(@action)");
+        if (!string.IsNullOrWhiteSpace(search))
+            where.Add("(LOWER(summary) LIKE LOWER(@search) OR LOWER(actor) LIKE LOWER(@search) OR LOWER(COALESCE(entity_type,'')) LIKE LOWER(@search))");
+
+        var whereSql = string.Join(" AND ", where);
+        var args = new
+        {
+            module = module?.Trim() ?? "",
+            action = action?.Trim() ?? "",
+            search = $"%{search?.Trim()}%"
+        };
+
+        using var conn = db.Open();
+        var total = conn.Scalar<long>($"SELECT COUNT(1) FROM audit_logs WHERE {whereSql}", args);
+
+        var byModule = conn.Query(
+            $"""
+            SELECT module AS label, COUNT(1) AS cnt
+            FROM audit_logs
+            WHERE {whereSql}
+            GROUP BY module
+            ORDER BY cnt DESC, module ASC
+            """, args).Select(r => new { label = r.S("label"), count = r.L("cnt") }).ToList();
+
+        var byAction = conn.Query(
+            $"""
+            SELECT action AS label, COUNT(1) AS cnt
+            FROM audit_logs
+            WHERE {whereSql}
+            GROUP BY action
+            ORDER BY cnt DESC, action ASC
+            """, args).Select(r => new { label = r.S("label"), count = r.L("cnt") }).ToList();
+
+        var byDateDesc = conn.Query(
+            $"""
+            SELECT substr(created_at, 1, 10) AS day_str, COUNT(1) AS cnt
+            FROM audit_logs
+            WHERE {whereSql}
+            GROUP BY day_str
+            ORDER BY day_str DESC
+            LIMIT 14
+            """, args).Select(r => new { date = r.S("day_str"), count = r.L("cnt") }).ToList();
+
+        byDateDesc.Reverse();
+
+        return Results.Ok(new
+        {
+            total,
+            byModule,
+            byAction,
+            byDate = byDateDesc
+        });
     }
 
     private static IResult ExportAuditLogs(HttpRequest req, Db db, TokenService tokens, IClock clock)

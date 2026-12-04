@@ -124,13 +124,13 @@ Untuk menjamin kelancaran 100% pada **Apple iPad Generasi 1 (Safari iOS 5.1.1)**
 
 Akses panel admin di: `http://localhost:3388/quiz/admin/`
 
-Dashboard Admin dilengkapi **Ringkasan Statistik** (overview) dan **6 modul pengelolaan terpadu**:
+Dashboard Admin dilengkapi **Ringkasan Sistem** (KPI ringkasan + **Statistik Modul Database SQLite** untuk seluruh 9 tabel), **pagination universal di seluruh tabel**, serta **6 modul pengelolaan terpadu**:
 1. **Modul Pengelolaan User**:
    * Tambah akun siswa baru, edit biodata lengkap (`nama`, `email`, `no. telp`, `jenjang`, `kelas`, `sekolah`, `wali kelas`, `status profil`), hapus user, reset password, reset nyawa (penuh 5 nyawa), dan reset progres/skor siswa.
    * Filter pencarian berdasarkan teks (nama/email/telepon/sekolah), jenjang (`SD`/`SMP`/`SMA`), dan kelas (`1–12`).
 2. **Modul Audit Trail**:
    * Pencatatan otomatis seluruh aktivitas penting ke tabel SQLite `audit_logs` (login admin, pendaftaran user, perubahan user/master data/bank soal, konfigurasi aplikasi, import/export).
-   * Filter berdasarkan modul, aksi (`CREATE`, `UPDATE`, `DELETE`, `IMPORT`, `EXPORT`, `LOGIN`, dll.), dan pencarian bebas, plus tombol **Export Audit Trail (.csv)** dan pembersihan log lama.
+   * Dilengkapi **3 chart visualisasi interaktif** (Aktivitas per Modul, Donut Chart Distribusi Jenis Aksi, dan Tren Aktivitas Harian 14 Hari Terakhir) yang tersinkronisasi dengan filter modul/aksi/pencarian, ditambah tombol **Export Audit Trail (.csv)** dan pembersihan log lama.
 3. **Modul Konfigurasi Aplikasi**:
    * Pengaturan persisten pada tabel SQLite `app_settings` (nama aplikasi, nama sekolah, jumlah nyawa maksimal, interval pemulihan nyawa, toggle aktif/nonaktif pendaftaran siswa baru `allow_registration`, mode maintenance, kebijakan anti-bocoran kunci PG, batas bintang 1–3).
    * Ganti password admin secara aman (PBKDF2 hash tersimpan persisten) serta panel informasi runtime sistem.
@@ -138,8 +138,8 @@ Dashboard Admin dilengkapi **Ringkasan Statistik** (overview) dan **6 modul peng
    * Unduh template `.xlsx` dan `.csv` seragam (delimiter koma `,` atau titik koma `;` khas Excel Indonesia).
    * **Preview 2-Tahap** untuk `.xlsx`, `.csv`, dan `.zip` bergambar sebelum komitmen transaksi SQLite (mendukung kebijakan error *All-or-Nothing* / *Skip Invalid* dan mode duplikasi *Skip Duplicate* / *Upsert* / *Insert All*).
    * Export Bank Soal (seluruhnya atau filter per mata pelajaran), Export Rekap Nilai Siswa (`.xlsx`/`.csv`), dan Export Audit Trail (`.csv`) dengan sanitasi *Formula Injection*.
-5. **Modul Pengelolaan Master Data Quiz**:
-   * CRUD penuh serta toggle aktif/nonaktif untuk **Kategori / Jenjang** (`SD`, `SMP`, `SMA`), **Mata Pelajaran** (termasuk tingkat kelas & `essay_mode`: `standard` / `math_plain`), dan **Bab per Semester** (`Semester 1/2`, `early_mid`/`mid_late`).
+5. **Modul Pengelolaan Master Data Quiz (TabPage)**:
+   * Disusun dalam antarmuka **TabPage** terpisah untuk **Master Mata Pelajaran**, **Master Bab Semester**, dan **Master Jenjang / Kategori** lengkap dengan penghitung data per tab, CRUD penuh, dan toggle aktif/nonaktif.
 6. **Modul Pengelolaan Bank Soal Data Quiz**:
    * CRUD penuh (Tambah, Edit langsung di form, dan Hapus) untuk soal **Pilihan Ganda (`PG`)**, **Benar/Salah (`BS`)**, dan **Esai (`ESAI`)**.
    * Filter lanjutan berdasarkan jenjang, mata pelajaran, bab, tipe soal, status gambar (*bergambar / tanpa gambar*), dan kata kunci.
@@ -170,9 +170,9 @@ Dashboard Admin dilengkapi **Ringkasan Statistik** (overview) dan **6 modul peng
    dotnet run
    ```
 4. **Buka Aplikasi di Browser**:
-   * **Game Client Siswa**: [http://localhost:3388/quiz/](http://localhost:3388/quiz/)
-   * **Dashboard Admin**: [http://localhost:3388/quiz/admin/](http://localhost:3388/quiz/admin/)
-     *(Default Login Admin: Username: `admin`, Password: `AdminPassword123!`)*
+   * **Game Client Siswa**: [http://localhost:1736/quiz/](http://localhost:1736/quiz/) *(atau port `3388` via Docker Nginx)*
+   * **Dashboard Admin**: [http://localhost:1736/quiz/admin/](http://localhost:1736/quiz/admin/) *(atau port `3388` via Docker Nginx)*
+     *(Password Default Admin: `admin123` — dapat diubah langsung lewat menu **3. Konfigurasi → Ganti Password Admin**)*
 
 ---
 
