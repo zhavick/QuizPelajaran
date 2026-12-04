@@ -103,6 +103,10 @@ public static class AuthHelper
         var lives = LifeService.Compute(row.I("lives"), LifeService.Parse(row.S("lives_updated_at")), nowUtc);
         int? grade = row.TryGetValue("grade_level", out var g) && g != null ? Convert.ToInt32(g) : null;
 
+        var proTier = row.TryGetValue("pro_tier", out var pt) && pt != null && !string.IsNullOrWhiteSpace(pt.ToString())
+            ? pt.ToString()!
+            : "Beginner Pro";
+
         return new StudentProfileDto(
             Id: row.L("id"),
             FullName: row.S("full_name"),
@@ -113,7 +117,8 @@ public static class AuthHelper
             GradeLevel: grade,
             HomeroomTeacher: row.SN("homeroom_teacher"),
             ProfileCompleted: row.I("profile_completed") == 1,
-            Lives: lives);
+            Lives: lives,
+            ProTier: proTier);
     }
 
     public static StudentProfileDto LoadProfileDto(SqliteConnection conn, long userId, DateTime nowUtc)

@@ -134,16 +134,18 @@ public static class AuthEndpoints
             ? Convert.ToInt32(gv)
             : null;
 
-        var stats = BuildUserStats(conn, userId, level);
+        var stats = BuildUserStats(db, conn, userId, level);
         var rules = BuildGameRules(db);
         var promo = LevelRules.ComputeNextPromotion(level, grade);
         var history = LoadGraduationHistory(conn, userId);
+        var proTier = LevelRules.IsGeneralLevel(level) ? ProTierService.ComputeProgress(db, conn, userId) : null;
 
         return Results.Ok(new
         {
             user = AuthHelper.ToProfileDto(user, clock.UtcNow),
             stats,
             rules,
+            proTier,
             nextPromotion = new
             {
                 canPromote = promo.CanPromote,
@@ -300,7 +302,7 @@ public static class AuthEndpoints
         });
     }
 
-    internal static object BuildUserStats(SqliteConnection conn, long userId, string level)
+    internal static object BuildUserStats(Db db, SqliteConnection conn, long userId, string level)
     {
         var prog = conn.QueryOne(
             """
@@ -316,6 +318,7 @@ public static class AuthEndpoints
             """
             SELECT
                 COUNT(1) AS total_plays,
+                COALESCE(SUM(stars_earned), 0) AS accumulated_stars,
                 COALESCE(AVG(total_score), 0) AS avg_score,
                 COALESCE(MAX(total_score), 0) AS best_session_score,
                 COALESCE(SUM(correct_pg), 0) AS total_correct_pg,
@@ -336,10 +339,16 @@ public static class AuthEndpoints
             ? Convert.ToDouble(av)
             : 0.0;
 
+        var isGeneral = LevelRules.IsGeneralLevel(level);
+        var displayStars = isGeneral
+            ? (sc?.L("accumulated_stars") ?? 0)
+            : (prog?.L("total_stars") ?? 0);
+
         return new
         {
             totalPlays = sc?.L("total_plays") ?? 0,
-            totalStars = prog?.L("total_stars") ?? 0,
+            totalStars = displayStars,
+            accumulatedStars = sc?.L("accumulated_stars") ?? 0,
             totalScore = prog?.L("total_score") ?? 0,
             averageScore = Math.Round(avgRaw, 1),
             bestSessionScore = sc?.L("best_session_score") ?? 0,
@@ -357,13 +366,16 @@ public static class AuthEndpoints
         var pgPoints = AppSettingsService.GetInt(db, "default_pg_points", 100);
         var essayPoints = AppSettingsService.GetInt(db, "default_essay_points", 150);
 
-        var umumQuestionCount = Math.Clamp(AppSettingsService.GetInt(db, "umum_question_count", 30), 5, 100);
+        var umumQuestionCount = ProTierService.NormalizeQuestionCount(null, AppSettingsService.GetInt(db, "umum_question_count", 30));
+        var umumShowTopics = AppSettingsService.GetBool(db, "umum_show_topics", false);
         var umumTimeLimitSeconds = Math.Clamp(AppSettingsService.GetInt(db, "umum_time_limit_seconds", 300), 0, 7200);
         var umumDifficulty = AppSettingsService.GetString(db, "umum_difficulty", "professional").Trim().ToLowerInvariant();
         var umumAllowEssay = AppSettingsService.GetBool(db, "umum_allow_essay", false);
         var umumPoints = Math.Clamp(AppSettingsService.GetInt(db, "umum_points_per_question", 100), 10, 1000);
         var umumPassingPercent = Math.Clamp(AppSettingsService.GetInt(db, "umum_passing_score_percent", 60), 10, 95);
         var umumDeductLife = AppSettingsService.GetBool(db, "umum_deduct_life_on_wrong", true);
+        var advancePct = Math.Clamp(AppSettingsService.GetInt(db, "umum_advance_threshold_percent", 49), 10, 90);
+        var expertPct = Math.Clamp(AppSettingsService.GetInt(db, "umum_expert_threshold_percent", 98), Math.Min(advancePct + 1, 98), 98);
 
         var diffLabel = umumDifficulty switch
         {
@@ -381,6 +393,10 @@ public static class AuthEndpoints
             ? "Pilihan Ganda & Esai"
             : "100% Pilihan Ganda (Tanpa Esai)";
 
+        var topicModeLabel = umumShowTopics
+            ? "Spesifik per Topik (Topik Ditampilkan)"
+            : "1 Topik Umum (Acak Penuh Seluruh Kategori)";
+
         return new
         {
             maxLives,
@@ -391,6 +407,15 @@ public static class AuthEndpoints
             umumPolicy = new
             {
                 questionCount = umumQuestionCount,
+                questionChoices = ProTierService.AllowedQuestionCounts,
+                starMultipliers = new[]
+                {
+                    new { count = 30, multiplier = 1, maxStars = 3, label = "30 Soal (1x Bintang, maks 3 ★)" },
+                    new { count = 50, multiplier = 2, maxStars = 6, label = "50 Soal (2x Bintang, maks 6 ★)" },
+                    new { count = 70, multiplier = 3, maxStars = 9, label = "70 Soal (3x Bintang, maks 9 ★)" }
+                },
+                showTopics = umumShowTopics,
+                topicModeLabel,
                 timeLimitSeconds = umumTimeLimitSeconds,
                 timeLabel,
                 difficulty = umumDifficulty,
@@ -399,23 +424,25 @@ public static class AuthEndpoints
                 questionModeLabel,
                 pointsPerQuestion = umumPoints,
                 passingScorePercent = umumPassingPercent,
-                deductLifeOnWrong = umumDeductLife
+                deductLifeOnWrong = umumDeductLife,
+                advanceThresholdPercent = advancePct,
+                expertThresholdPercent = expertPct
             },
             starThresholds = new[]
             {
-                new { stars = 3, label = "Nilai >= 85% (Sangat Baik)" },
-                new { stars = 2, label = "Nilai 75% - 84% (Baik)" },
-                new { stars = 1, label = $"Nilai {umumPassingPercent}% - 74% (Lulus)" }
+                new { stars = 3, label = "Nilai >= 85% (3 Bintang Dasar)" },
+                new { stars = 2, label = "Nilai 75% - 84% (2 Bintang Dasar)" },
+                new { stars = 1, label = $"Nilai {umumPassingPercent}% - 74% (1 Bintang Dasar)" }
             },
             items = new[]
             {
-                $"Format Sesi Ilmu Umum: tepat {umumQuestionCount} butir soal {questionModeLabel} dengan bobot {umumPoints} poin per soal benar.",
-                $"Tingkat Kesulitan: {diffLabel} — dirancang khusus untuk kalangan dewasa & profesional.",
-                $"Batas Waktu Pengerjaan: {timeLabel} per sesi (timer berjalan otomatis dan sesi berakhir ketika waktu habis).",
+                $"Mode Topik Saat Ini: {topicModeLabel} — {questionModeLabel} ({umumPoints} poin/soal benar).",
+                $"Pilihan Jumlah Soal & Percepatan Bintang: pilih 30 Soal (1x Bintang, maks 3★), 50 Soal (2x Bintang, maks 6★), atau 70 Soal (3x Bintang, maks 9★) — semakin besar jumlah soal, semakin cepat mengumpulkan bintang!",
+                $"Sistem Kenaikan Tingkat Otomatis (tidak dapat dipilih manual): mulai dari Beginner Pro -> naik otomatis ke Advance Pro ({advancePct}%) -> naik otomatis ke Expert Pro ({expertPct}% dari total seluruh pertanyaan Ilmu Umum).",
+                $"Tingkat Kesulitan & Batas Waktu: {diffLabel} | Batas waktu {timeLabel} per sesi (otomatis selesai saat waktu habis).",
                 umumDeductLife
-                    ? $"Nyawa Global: {maxLives} nyawa tersedia (salah menjawab mengurangi 1 nyawa, pulih +1 nyawa tiap {recoveryMinutes} menit)."
-                    : "Mode Ujian Berwaktu Aktif: jawaban salah tidak mengurangi nyawa, fokus pada akurasi & kecepatan waktu.",
-                $"Anti-bocoran kunci & penilaian bintang: jawaban salah tidak menampilkan kunci benar; raih 1–3 Bintang (minimal {umumPassingPercent}% untuk 1 Bintang, >=75% = 2 Bintang, >=85% = 3 Bintang)."
+                    ? $"Nyawa Global: {maxLives} nyawa tersedia (salah menjawab mengurangi 1 nyawa, pulih +1 nyawa tiap {recoveryMinutes} menit). Jawaban salah tidak membocorkan kunci benar."
+                    : "Mode Ujian Berwaktu Aktif: jawaban salah tidak mengurangi nyawa, fokus pada akurasi & kecepatan waktu."
             }
         };
     }

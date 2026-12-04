@@ -30,6 +30,8 @@ public static class CurriculumEndpoints
                 s.essay_count,
                 c.name AS level_name,
                 (SELECT COUNT(1) FROM chapters ch WHERE ch.subject_id = s.id AND ch.is_active = 1) AS total_chapters,
+                (SELECT COUNT(1) FROM questions q WHERE q.subject_id = s.id) AS total_questions,
+                (SELECT COALESCE(SUM(sc.stars_earned), 0) FROM scores sc WHERE sc.subject_id = s.id AND sc.user_id = @userId) AS accumulated_stars,
                 (SELECT COUNT(1) FROM user_progress up WHERE up.subject_id = s.id AND up.user_id = @userId AND up.is_completed = 1) AS completed_chapters,
                 (SELECT COALESCE(SUM(up.best_stars), 0) FROM user_progress up WHERE up.subject_id = s.id AND up.user_id = @userId) AS earned_stars,
                 (SELECT COALESCE(SUM(up.best_score), 0) FROM user_progress up WHERE up.subject_id = s.id AND up.user_id = @userId) AS total_best_score,
@@ -88,8 +90,9 @@ public static class CurriculumEndpoints
             pgCount = r.I("pg_count"),
             essayCount = r.I("essay_count"),
             totalChapters = r.I("total_chapters"),
+            totalQuestions = r.I("total_questions"),
             completedChapters = r.I("completed_chapters"),
-            earnedStars = r.I("earned_stars"),
+            earnedStars = LevelRules.IsGeneralLevel(level) ? r.I("accumulated_stars") : r.I("earned_stars"),
             maxStars = r.I("total_chapters") * 3,
             totalBestScore = r.I("total_best_score"),
             sem1Chapters = r.I("sem1_chapters"),
@@ -101,10 +104,11 @@ public static class CurriculumEndpoints
         }).ToList();
 
         var lives = LifeService.Get(conn, userId, clock.UtcNow);
-        var userStats = AuthEndpoints.BuildUserStats(conn, userId, level);
+        var userStats = AuthEndpoints.BuildUserStats(db, conn, userId, level);
         var rules = AuthEndpoints.BuildGameRules(db);
         var promo = LevelRules.ComputeNextPromotion(level, userGrade);
         var graduationHistory = AuthEndpoints.LoadGraduationHistory(conn, userId);
+        var proTier = LevelRules.IsGeneralLevel(level) ? ProTierService.ComputeProgress(db, conn, userId) : null;
 
         return Results.Ok(new
         {
@@ -114,6 +118,7 @@ public static class CurriculumEndpoints
             lives,
             userStats,
             rules,
+            proTier,
             nextPromotion = new
             {
                 canPromote = promo.CanPromote,

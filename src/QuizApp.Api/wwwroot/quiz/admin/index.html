@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Panel Admin — QuizPelajaran (SD – SMA)</title>
-  <link rel="stylesheet" href="/quiz/admin/admin.css?v=20261205">
+  <link rel="stylesheet" href="/quiz/admin/admin.css?v=20261206">
 </head>
 <body>
 
@@ -288,6 +288,7 @@
               <option value="LOGIN_FAILED">LOGIN_FAILED</option>
               <option value="REGISTER">REGISTER</option>
               <option value="GRADUATE">GRADUATE</option>
+              <option value="PRO_PROMOTE">PRO_PROMOTE</option>
               <option value="CREATE">CREATE</option>
               <option value="UPDATE">UPDATE</option>
               <option value="DELETE">DELETE</option>
@@ -370,19 +371,30 @@
 
               <hr>
               <h3 style="margin-bottom:4px;">Kebijakan Kuis Ilmu Umum (Profesional &amp; Dewasa)</h3>
-              <p class="muted" style="font-size:12.5px;margin-bottom:8px;">Pengaturan ini langsung berlaku pada sesi kuis Ilmu Umum (jumlah soal, batas waktu timer, tingkat kesulitan, mode PG-only, dll.).</p>
+              <p class="muted" style="font-size:12.5px;margin-bottom:8px;">Pengaturan ini langsung berlaku pada sesi kuis Ilmu Umum (tampilan topik true/false, jumlah soal 30/50/70, batas waktu, kesulitan, dan ambang naik kelas otomatis hingga 98%).</p>
               <div class="inline-2">
                 <div>
-                  <label>Jumlah Soal per Sesi Ilmu Umum (5–100)</label>
-                  <input type="number" id="cfg-umum_question_count" min="5" max="100" required>
+                  <label>Tampilkan Daftar Topik Spesifik (true / false)</label>
+                  <select id="cfg-umum_show_topics">
+                    <option value="false">False — Sembunyikan Topik (1 Topik Umum, Acak Penuh Seluruh Kategori)</option>
+                    <option value="true">True — Tampilkan Topik (Kuis Spesifik pada Topik Terpilih)</option>
+                  </select>
                 </div>
+                <div>
+                  <label>Jumlah Soal Default Ilmu Umum (User tetap bisa pilih 30 / 50 / 70)</label>
+                  <select id="cfg-umum_question_count">
+                    <option value="30">30 Soal (1x Bintang)</option>
+                    <option value="50">50 Soal (2x Bintang)</option>
+                    <option value="70">70 Soal (3x Bintang)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="inline-2">
                 <div>
                   <label>Batas Waktu Kuis (Detik — 300 = 5 Menit, 0 = Tanpa Batas)</label>
                   <input type="number" id="cfg-umum_time_limit_seconds" min="0" max="7200" required>
                   <small id="cfg-umum-time-preview" class="muted">= 5 menit 0 detik</small>
                 </div>
-              </div>
-              <div class="inline-2">
                 <div>
                   <label>Tingkat Kesulitan Soal Ilmu Umum</label>
                   <select id="cfg-umum_difficulty">
@@ -392,6 +404,18 @@
                     <option value="semua">Semua Tingkat Kesulitan</option>
                   </select>
                 </div>
+              </div>
+              <div class="inline-2">
+                <div>
+                  <label>Ambang Naik ke Advance Pro (% dari Total Soal)</label>
+                  <input type="number" id="cfg-umum_advance_threshold_percent" min="10" max="90" required>
+                </div>
+                <div>
+                  <label>Ambang Naik ke Expert Pro (% dari Total Soal, maks 98%)</label>
+                  <input type="number" id="cfg-umum_expert_threshold_percent" min="20" max="98" required>
+                </div>
+              </div>
+              <div class="inline-2">
                 <div>
                   <label>Mode Soal Esai pada Ilmu Umum</label>
                   <select id="cfg-umum_allow_essay">
@@ -399,18 +423,16 @@
                     <option value="true">Aktifkan Soal Esai</option>
                   </select>
                 </div>
-              </div>
-              <div class="inline-2">
                 <div>
                   <label>Poin per Soal Benar Ilmu Umum</label>
                   <input type="number" id="cfg-umum_points_per_question" min="10" max="1000" required>
                 </div>
+              </div>
+              <div class="inline-2">
                 <div>
                   <label>Batas Minimal Lulus / 1 Bintang (%)</label>
                   <input type="number" id="cfg-umum_passing_score_percent" min="10" max="95" required>
                 </div>
-              </div>
-              <div class="inline-2">
                 <div>
                   <label>Acak Urutan Soal Setiap Sesi</label>
                   <select id="cfg-umum_shuffle_questions">
@@ -418,6 +440,8 @@
                     <option value="false">Tidak — Urutan Tetap</option>
                   </select>
                 </div>
+              </div>
+              <div class="inline-2">
                 <div>
                   <label>Kurangi Nyawa saat Salah di Ilmu Umum</label>
                   <select id="cfg-umum_deduct_life_on_wrong">
@@ -425,6 +449,7 @@
                     <option value="false">Tidak — Mode Ujian Berwaktu Murni</option>
                   </select>
                 </div>
+                <div></div>
               </div>
 
               <button type="submit" class="btn btn-primary">Simpan Konfigurasi &amp; Kebijakan</button>
@@ -760,6 +785,6 @@
     </main>
   </div>
 
-  <script src="/quiz/admin/admin.js?v=20261205"></script>
+  <script src="/quiz/admin/admin.js?v=20261206"></script>
 </body>
 </html>

@@ -134,6 +134,62 @@ public class Phase1DatabaseTests : IDisposable
     }
 
     [Fact]
+    public void ProTierService_MultiplierAndAutoPromotion_Reaches98Percent()
+    {
+        Assert.Equal(1, QuizApp.Api.Services.ProTierService.GetStarMultiplier(30));
+        Assert.Equal(2, QuizApp.Api.Services.ProTierService.GetStarMultiplier(50));
+        Assert.Equal(3, QuizApp.Api.Services.ProTierService.GetStarMultiplier(70));
+
+        DatabaseSeeder.Seed(_db);
+        using var conn = _db.Open();
+        var umumCatId = conn.Scalar<long>("SELECT id FROM categories WHERE name='UMUM'");
+        var subId = conn.Insert("INSERT INTO subjects (category_id, name, essay_mode, pg_count, essay_count, is_active) VALUES (@c, 'Test Pro', 'standard', 30, 0, 1)", new { c = umumCatId });
+        var chId = conn.Insert("INSERT INTO chapters (subject_id, semester, semester_period, chapter_number, title, is_active) VALUES (@s, 1, 'early_mid', 1, 'Bab 1', 1)", new { s = subId });
+
+        // Isi 100 soal -> target total 100% = 10 bintang, Advance 49% = 5 bintang, Expert 98% = 10 bintang
+        for (var i = 1; i <= 100; i++)
+        {
+            conn.Exec("INSERT INTO questions (subject_id, chapter_id, type, question_text, options_json, answer_key, points, difficulty) VALUES (@s, @ch, 'multiple_choice', @t, '[\"A\",\"B\",\"C\",\"D\"]', '0', 100, 'professional')",
+                new { s = subId, ch = chId, t = $"Soal Pro {i}" });
+        }
+
+        var uid = conn.Insert(
+            "INSERT INTO users (full_name, phone, email, password_hash, education_level, grade_level, profile_completed, pro_tier) VALUES ('Pro User', '0819000111', 'pro@test.local', 'h', 'UMUM', 0, 1, 'Beginner Pro')");
+
+        var p0 = QuizApp.Api.Services.ProTierService.ComputeProgress(_db, conn, uid);
+        Assert.Equal("Beginner Pro", p0.CurrentTier);
+        Assert.Equal("Advance Pro", p0.NextTier);
+        Assert.Equal(98, p0.ExpertThresholdPercent);
+        Assert.Equal(5, p0.AdvanceStarsRequired);
+        Assert.Equal(10, p0.ExpertStarsRequired);
+
+        // Tambah 6 bintang (misal 1 sesi 50 soal 2x bintang) -> otomatis naik ke Advance Pro!
+        using (var tx = conn.BeginTransaction())
+        {
+            conn.Exec("INSERT INTO scores (user_id, subject_id, chapter_id, player_name, total_score, stars_earned, correct_pg, correct_essay) VALUES (@u, @s, @ch, 'Pro User', 5000, 6, 48, 0)",
+                new { u = uid, s = subId, ch = chId }, tx);
+            var promo1 = QuizApp.Api.Services.ProTierService.EvaluateAndPromote(_db, conn, tx, uid, DateTime.UtcNow);
+            tx.Commit();
+            Assert.True(promo1.Promoted);
+            Assert.Equal("Beginner Pro", promo1.PreviousTier);
+            Assert.Equal("Advance Pro", promo1.CurrentTier);
+        }
+
+        // Tambah 9 bintang lagi (total 15 >= 10, melampaui 98%) -> otomatis naik ke Expert Pro!
+        using (var tx = conn.BeginTransaction())
+        {
+            conn.Exec("INSERT INTO scores (user_id, subject_id, chapter_id, player_name, total_score, stars_earned, correct_pg, correct_essay) VALUES (@u, @s, @ch, 'Pro User', 7000, 9, 68, 0)",
+                new { u = uid, s = subId, ch = chId }, tx);
+            var promo2 = QuizApp.Api.Services.ProTierService.EvaluateAndPromote(_db, conn, tx, uid, DateTime.UtcNow);
+            tx.Commit();
+            Assert.True(promo2.Promoted);
+            Assert.Equal("Advance Pro", promo2.PreviousTier);
+            Assert.Equal("Expert Pro", promo2.CurrentTier);
+            Assert.Null(promo2.Progress.NextTier);
+        }
+    }
+
+    [Fact]
     public void Schema_MigratesLegacyUsersTableToSupportUmumAndKuliah_PreservingData()
     {
         var legacyPath = Path.Combine(Path.GetTempPath(), $"quizapp_legacy_{Guid.NewGuid():N}.db");

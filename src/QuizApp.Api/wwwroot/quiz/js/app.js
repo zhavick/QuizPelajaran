@@ -43,7 +43,8 @@ var QuizApp = (function () {
 
     if (user) {
       var isUmum = user.educationLevel === 'UMUM';
-      var labelSuffix = isUmum ? 'Ilmu Umum' : (user.educationLevel + (user.gradeLevel ? (' Kls ' + user.gradeLevel) : ''));
+      var tierLabel = user.proTier ? user.proTier : 'Beginner Pro';
+      var labelSuffix = isUmum ? ('Ilmu Umum • ' + tierLabel) : (user.educationLevel + (user.gradeLevel ? (' Kls ' + user.gradeLevel) : ''));
       info.innerHTML = QuizApi.escapeHtml(user.fullName) + ' (' + QuizApi.escapeHtml(labelSuffix) + ')';
       btnLogout.className = 'btn btn-coral btn-sm';
       if (user.profileCompleted) {
@@ -169,6 +170,7 @@ var QuizApp = (function () {
 
   return {
     applyTheme: applyTheme,
+    updateTopBar: updateTopBar,
     showView: showView,
     showAlert: showAlert,
     hideAlert: hideAlert,

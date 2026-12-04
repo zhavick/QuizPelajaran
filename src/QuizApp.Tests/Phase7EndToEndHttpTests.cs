@@ -427,10 +427,13 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Contains("data-master-tab=\"subjects\"", adminPageHtml);
         Assert.Contains("data-master-tab=\"chapters\"", adminPageHtml);
         Assert.Contains("data-master-tab=\"categories\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_show_topics\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_question_count\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_time_limit_seconds\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_difficulty\"", adminPageHtml);
         Assert.Contains("id=\"cfg-umum_allow_essay\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_advance_threshold_percent\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_expert_threshold_percent\"", adminPageHtml);
         foreach (var pgId in new[] { "pg-db-tables", "pg-ov-audits", "pg-users", "pg-audit", "pg-import-preview", "pg-subjects", "pg-chapters", "pg-categories", "pg-questions" })
         {
             Assert.Contains($"id=\"{pgId}\"", adminPageHtml);
@@ -474,26 +477,44 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         }
         Assert.True(umumDash.GetProperty("rules").GetProperty("items").GetArrayLength() >= 3);
         Assert.Equal(30, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("questionCount").GetInt32());
+        Assert.False(umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("showTopics").GetBoolean());
         Assert.Equal(300, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("timeLimitSeconds").GetInt32());
         Assert.Equal("professional", umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("difficulty").GetString());
         Assert.False(umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("allowEssay").GetBoolean());
+        Assert.Equal(98, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("expertThresholdPercent").GetInt32());
+        Assert.Equal("Beginner Pro", umumDash.GetProperty("proTier").GetProperty("currentTier").GetString());
+        Assert.Equal("Advance Pro", umumDash.GetProperty("proTier").GetProperty("nextTier").GetString());
+        Assert.Equal(1200, umumDash.GetProperty("proTier").GetProperty("totalUmumQuestions").GetInt64());
         Assert.Equal(0, umumDash.GetProperty("userStats").GetProperty("totalPlays").GetInt64());
 
-        // 13b. Mulai sesi Ilmu Umum default -> tepat 30 soal PG (0 Esai), batas waktu 300 detik (5 menit), tingkat professional
+        // 13b. Mode 1 Topik Umum (showTopics = false): user pilih 30 (1x), 50 (2x), dan 70 (3x) soal PG acak penuh dari kategori!
         var firstUmumSubId = umumSubjects[0].GetProperty("id").GetInt64();
-        var umumPlayDefault = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0");
-        var umumPlayQuestions = umumPlayDefault.GetProperty("questions");
-        Assert.Equal(30, umumPlayQuestions.GetArrayLength());
-        Assert.Equal(300, umumPlayDefault.GetProperty("timeLimitSeconds").GetInt32());
-        Assert.Equal("professional", umumPlayDefault.GetProperty("difficulty").GetString());
-        Assert.All(umumPlayQuestions.EnumerateArray(), q => Assert.Equal("multiple_choice", q.GetProperty("type").GetString()));
+        var umumPlay30 = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0&questionCount=30");
+        Assert.Equal(30, umumPlay30.GetProperty("questions").GetArrayLength());
+        Assert.Equal(1, umumPlay30.GetProperty("starMultiplier").GetInt32());
+        Assert.Equal(3, umumPlay30.GetProperty("maxStars").GetInt32());
+        Assert.Equal(300, umumPlay30.GetProperty("timeLimitSeconds").GetInt32());
+        Assert.Equal("professional", umumPlay30.GetProperty("difficulty").GetString());
+        Assert.False(umumPlay30.GetProperty("showTopics").GetBoolean());
+        Assert.All(umumPlay30.GetProperty("questions").EnumerateArray(), q => Assert.Equal("multiple_choice", q.GetProperty("type").GetString()));
 
-        // 13c. Ubah kebijakan Ilmu Umum via Konfigurasi Admin (25 soal, 420 detik = 7 menit, sulit, tanpa potong nyawa) -> cek langsung berlaku!
+        var umumPlay50 = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0&questionCount=50");
+        Assert.Equal(50, umumPlay50.GetProperty("questions").GetArrayLength());
+        Assert.Equal(2, umumPlay50.GetProperty("starMultiplier").GetInt32());
+        Assert.Equal(6, umumPlay50.GetProperty("maxStars").GetInt32());
+
+        var umumPlay70 = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0&questionCount=70");
+        Assert.Equal(70, umumPlay70.GetProperty("questions").GetArrayLength());
+        Assert.Equal(3, umumPlay70.GetProperty("starMultiplier").GetInt32());
+        Assert.Equal(9, umumPlay70.GetProperty("maxStars").GetInt32());
+
+        // 13c. Aktifkan showTopics = true & ubah kebijakan Admin (7 menit, sulit, tanpa potong nyawa) -> bahasan kuis spesifik pada topik terpilih!
         var updUmumPolicy = await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
         {
             settings = new Dictionary<string, string>
             {
-                ["umum_question_count"] = "25",
+                ["umum_show_topics"] = "true",
+                ["umum_question_count"] = "50",
                 ["umum_time_limit_seconds"] = "420",
                 ["umum_difficulty"] = "sulit",
                 ["umum_deduct_life_on_wrong"] = "false"
@@ -501,17 +522,21 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.OK, updUmumPolicy.StatusCode);
 
-        var umumPlayCustom = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0");
-        Assert.Equal(25, umumPlayCustom.GetProperty("questions").GetArrayLength());
-        Assert.Equal(420, umumPlayCustom.GetProperty("timeLimitSeconds").GetInt32());
-        Assert.Equal("sulit", umumPlayCustom.GetProperty("difficulty").GetString());
-        Assert.False(umumPlayCustom.GetProperty("deductLifeOnWrong").GetBoolean());
+        var umumChapters = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/chapters?subjectId={firstUmumSubId}");
+        var specificChapterId = umumChapters.GetProperty("chapters")[0].GetProperty("id").GetInt64();
+        var umumPlaySpecific = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId={specificChapterId}&questionCount=30");
+        Assert.True(umumPlaySpecific.GetProperty("showTopics").GetBoolean());
+        Assert.Equal(20, umumPlaySpecific.GetProperty("questions").GetArrayLength()); // Spesifik 20 PG dari topik terpilih (tidak dicampur topik lain)
+        Assert.Equal(420, umumPlaySpecific.GetProperty("timeLimitSeconds").GetInt32());
+        Assert.Equal("sulit", umumPlaySpecific.GetProperty("difficulty").GetString());
+        Assert.False(umumPlaySpecific.GetProperty("deductLifeOnWrong").GetBoolean());
 
         // Kembalikan kebijakan default
         await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
         {
             settings = new Dictionary<string, string>
             {
+                ["umum_show_topics"] = "false",
                 ["umum_question_count"] = "30",
                 ["umum_time_limit_seconds"] = "300",
                 ["umum_difficulty"] = "professional",
@@ -519,12 +544,17 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
             }
         });
 
-        // Halaman klien game memiliki 2 pilihan awal (UMUM vs Sekolah), Dashboard Ilmu Umum, Timer HUD, dan Form Kelulusan
+        // Halaman klien game memiliki 2 pilihan awal (UMUM vs Sekolah), Dashboard Ilmu Umum, Pro Tier, Pilihan 30/50/70, Timer HUD, dan Form Kelulusan
         var gameHtml = await _http.GetStringAsync("/quiz/");
         Assert.Contains("id=\"mode-choice-panel\"", gameHtml);
         Assert.Contains("id=\"view-umum-dashboard\"", gameHtml);
         Assert.Contains("id=\"umum-policy-strip\"", gameHtml);
+        Assert.Contains("id=\"umum-tier-box\"", gameHtml);
+        Assert.Contains("id=\"btn-qc-30\"", gameHtml);
+        Assert.Contains("id=\"btn-qc-50\"", gameHtml);
+        Assert.Contains("id=\"btn-qc-70\"", gameHtml);
         Assert.Contains("id=\"hud-timer\"", gameHtml);
+        Assert.Contains("id=\"result-tier-promo\"", gameHtml);
         Assert.Contains("id=\"view-graduate\"", gameHtml);
 
         // 14. Informasi Kelulusan & Kenaikan Jenjang Otomatis (SD Kelas 6 -> SMP Kelas 7 -> ... -> SMA Kelas 12 -> UMUM)

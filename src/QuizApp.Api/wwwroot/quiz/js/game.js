@@ -11,6 +11,7 @@ var QuizGame = (function () {
   var _countdownTimer = null;
   var _remainingSeconds = 0;
   var _timeLimitSeconds = 0;
+  var _requestedQuestionCount = 0;
   var _finishing = false;
 
   function formatCountdown(sec) {
@@ -64,12 +65,17 @@ var QuizGame = (function () {
     }, 1000);
   }
 
-  function start(subjectId, chapterId) {
+  function start(subjectId, chapterId, questionCount) {
     QuizApp.hideAlert();
     stopCountdown();
     _nextChapter = null;
     _finishing = false;
-    QuizApi.request('GET', '/quiz/api/play?subjectId=' + subjectId + '&chapterId=' + chapterId, null, function (err, data) {
+    _requestedQuestionCount = questionCount || 0;
+    var url = '/quiz/api/play?subjectId=' + subjectId + '&chapterId=' + chapterId;
+    if (_requestedQuestionCount > 0) {
+      url += '&questionCount=' + _requestedQuestionCount;
+    }
+    QuizApi.request('GET', url, null, function (err, data) {
       if (err) {
         if (err.data && err.data.lives) QuizMenu.renderLives(err.data.lives);
         QuizApp.showAlert(err.message, 'error');
@@ -348,17 +354,23 @@ var QuizGame = (function () {
       if (data.lives) QuizMenu.renderLives(data.lives);
 
       QuizApi.byId('result-title').innerHTML = QuizApi.escapeHtml(data.subjectName + ' — ' + data.chapterTitle);
-      QuizApi.byId('result-stars').innerHTML = QuizApi.renderStarsHtml(data.starsEarned, data.maxStars);
+      var starMult = data.starMultiplier || 1;
+      if (starMult > 1) {
+        QuizApi.byId('result-stars').innerHTML = '&#9733; ' + data.starsEarned + ' / ' + data.maxStars + ' <span class="pill pill-yellow" style="font-size:14px;vertical-align:middle;">' + starMult + '&times; Bonus Bintang!</span>';
+      } else {
+        QuizApi.byId('result-stars').innerHTML = QuizApi.renderStarsHtml(data.starsEarned, data.maxStars);
+      }
       QuizApi.byId('res-score').innerHTML = String(data.totalScore);
       QuizApi.byId('res-accuracy').innerHTML = data.accuracyPercent + '%';
       QuizApi.byId('res-correct').innerHTML = data.correctTotal + ' / ' + data.totalQuestions;
 
-      var sub = data.starsEarned === 3
-        ? 'Luar biasa! Kamu meraih 3 Bintang Penuh!'
-        : (data.starsEarned === 2
-          ? 'Hebat! Kamu meraih 2 Bintang, sedikit lagi sempurna!'
-          : (data.starsEarned === 1
-            ? 'Bagus! Pelajaran selesai dengan 1 Bintang. Yuk tingkatkan lagi!'
+      var baseSt = (typeof data.baseStars !== 'undefined' && data.baseStars !== null) ? data.baseStars : data.starsEarned;
+      var sub = baseSt >= 3
+        ? 'Luar biasa! Kamu meraih 3 Bintang Penuh' + (starMult > 1 ? (' (' + data.starsEarned + ' Bintang total dengan ' + starMult + 'x bonus)!') : '!')
+        : (baseSt === 2
+          ? 'Hebat! Kamu meraih ' + data.starsEarned + ' Bintang, sedikit lagi sempurna!'
+          : (baseSt === 1
+            ? 'Bagus! Sesi selesai dengan ' + data.starsEarned + ' Bintang. Yuk tingkatkan lagi!'
             : 'Tetap semangat! Coba ulangi lagi untuk meraih Bintang pertamamu!'));
       var timeNote = '';
       if (data.timeLimitSeconds && data.timeLimitSeconds > 0) {
@@ -366,6 +378,27 @@ var QuizGame = (function () {
         timeNote = ' | &#9201; Waktu: ' + formatCountdown(elap) + ' / ' + formatCountdown(data.timeLimitSeconds) + (data.timedOut ? ' (Waktu Habis)' : '');
       }
       QuizApi.byId('result-subtitle').innerHTML = sub + (data.isNewBest ? ' &#127775; (Rekor Baru!)' : '') + timeNote;
+
+      var promoEl = QuizApi.byId('result-tier-promo');
+      if (promoEl) {
+        if (data.tierPromoted && data.tierMessage) {
+          promoEl.innerHTML = '&#127881; ' + QuizApi.escapeHtml(data.tierMessage);
+          promoEl.className = 'info-banner';
+        } else if (data.proTier) {
+          promoEl.innerHTML = 'Tingkat Saat Ini: <strong>' + QuizApi.escapeHtml(data.proTier.currentTier) + '</strong> &bull; Akumulasi: <strong>' + data.proTier.earnedStars + '/' + data.proTier.expertStarsRequired + ' &#9733;</strong> (' + data.proTier.progressPercent + '%)';
+          promoEl.className = 'info-banner';
+        } else {
+          promoEl.className = 'info-banner hidden';
+        }
+      }
+      if (data.proTier && data.proTier.currentTier) {
+        var storedU = QuizApi.getStoredUser();
+        if (storedU) {
+          storedU.proTier = data.proTier.currentTier;
+          QuizApi.updateStoredUser(storedU);
+          QuizApp.updateTopBar(storedU);
+        }
+      }
 
       var nextWrap = QuizApi.byId('result-next-wrap');
       var nextBtn = QuizApi.byId('btn-next-session');
@@ -405,7 +438,7 @@ var QuizGame = (function () {
       QuizApp.showMenu();
       return;
     }
-    start(_nextChapter.subjectId, _nextChapter.chapterId);
+    start(_nextChapter.subjectId, _nextChapter.chapterId, _requestedQuestionCount);
   }
 
   function confirmExit() {

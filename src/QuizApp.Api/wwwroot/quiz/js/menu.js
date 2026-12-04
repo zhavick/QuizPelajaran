@@ -345,12 +345,74 @@ var QuizMenu = (function () {
     });
   }
 
+  var _umumPolicy = null;
+  var _umumQuestionCount = 30;
+  var _umumCountInitialized = false;
+
+  function setUmumQuestionCount(cnt) {
+    if (cnt !== 30 && cnt !== 50 && cnt !== 70) cnt = 30;
+    _umumQuestionCount = cnt;
+    _umumCountInitialized = true;
+    var opts = [30, 50, 70];
+    for (var i = 0; i < opts.length; i++) {
+      var b = QuizApi.byId('btn-qc-' + opts[i]);
+      if (b) {
+        b.className = (opts[i] === _umumQuestionCount) ? 'qcount-btn qcount-btn-active' : 'qcount-btn';
+      }
+    }
+    renderUmumCategories();
+    if (_umumPolicy && _umumPolicy.showTopics && _selectedSubject) {
+      selectUmumCategory(_selectedSubject.id);
+    }
+  }
+
+  function renderProTier(proTier) {
+    if (!proTier) return;
+    var badge = QuizApi.byId('umum-tier-badge');
+    var nextEl = QuizApi.byId('umum-tier-next');
+    var fill = QuizApi.byId('umum-tier-bar-fill');
+    var meta = QuizApi.byId('umum-tier-meta');
+
+    var tierName = proTier.currentTier || 'Beginner Pro';
+    var tierCls = 'tier-beginner';
+    var icon = '&#129353; ';
+    if (tierName === 'Advance Pro') { tierCls = 'tier-advance'; icon = '&#129352; '; }
+    else if (tierName === 'Expert Pro') { tierCls = 'tier-expert'; icon = '&#129351; '; }
+
+    if (badge) {
+      badge.className = 'pro-tier-badge ' + tierCls;
+      badge.innerHTML = icon + QuizApi.escapeHtml(tierName);
+    }
+    if (nextEl) {
+      if (proTier.nextTier) {
+        nextEl.innerHTML = 'Butuh <strong>' + proTier.starsToNextTier + ' Bintang lagi</strong> untuk naik otomatis ke <strong>' + QuizApi.escapeHtml(proTier.nextTier) + '</strong> (level tidak dapat dipilih manual)';
+      } else {
+        nextEl.innerHTML = '&#127942; <strong>Puncak Tertinggi Expert Pro Tercapai!</strong>';
+      }
+    }
+    if (fill) {
+      var barPct = proTier.progressPercent || 0;
+      if (barPct > 100) barPct = 100;
+      fill.style.width = barPct + '%';
+    }
+    if (meta) {
+      meta.innerHTML = 'Bintang Terkumpul: <strong>' + (proTier.earnedStars || 0) + ' / ' + (proTier.expertStarsRequired || 118) + ' &#9733;</strong> (' + (proTier.progressPercent || 0) + '% dari ' + (proTier.totalUmumQuestions || 1200) + ' soal) &bull; Advance Pro: ' + (proTier.advanceThresholdPercent || 49) + '% (' + (proTier.advanceStarsRequired || 59) + '&#9733;) | Expert Pro: ' + (proTier.expertThresholdPercent || 98) + '% (' + (proTier.expertStarsRequired || 118) + '&#9733;)';
+    }
+
+    var stored = QuizApi.getStoredUser();
+    if (stored && stored.proTier !== tierName) {
+      stored.proTier = tierName;
+      QuizApi.updateStoredUser(stored);
+      QuizApp.updateTopBar(stored);
+    }
+  }
+
   function loadUmumDashboard() {
     var user = QuizApi.getStoredUser();
     if (!user) return;
 
     QuizApi.byId('umum-greeting-title').innerHTML = '&#127760; Halo, ' + QuizApi.escapeHtml(user.fullName) + '!';
-    QuizApi.byId('umum-greeting-sub').innerHTML = 'Selamat datang di <strong>Dashboard Ilmu Umum</strong> — pahami aturan main, pantau statistik nilaimu, lalu pilih kategori di bawah ini.';
+    QuizApi.byId('umum-greeting-sub').innerHTML = 'Selamat datang di <strong>Dashboard Ilmu Umum Profesional</strong> — kumpulkan bintang untuk naik otomatis dari Beginner Pro &rarr; Advance Pro &rarr; Expert Pro.';
     QuizApi.byId('umum-category-list').innerHTML = '<p style="padding:12px;">Memuat kategori Ilmu Umum...</p>';
     QuizApi.byId('umum-chapter-section').className = 'section-box hidden';
 
@@ -362,29 +424,32 @@ var QuizMenu = (function () {
       _subjects = data.subjects || [];
       renderLives(data.lives);
       renderUmumRules(data.rules);
+      renderProTier(data.proTier);
       renderUmumStats(data.userStats);
-      renderUmumCategories();
+      if (!_umumCountInitialized && _umumPolicy && (_umumPolicy.questionCount === 30 || _umumPolicy.questionCount === 50 || _umumPolicy.questionCount === 70)) {
+        _umumQuestionCount = _umumPolicy.questionCount;
+        _umumCountInitialized = true;
+      }
+      setUmumQuestionCount(_umumQuestionCount);
     });
   }
-
-  var _umumPolicy = null;
 
   function renderUmumRules(rules) {
     _umumPolicy = (rules && rules.umumPolicy) ? rules.umumPolicy : null;
     var strip = QuizApi.byId('umum-policy-strip');
     if (strip && _umumPolicy) {
       strip.innerHTML =
-        '<span class="pill pill-purple">&#128221; ' + _umumPolicy.questionCount + ' Soal / Sesi</span>' +
+        '<span class="pill pill-purple">&#128221; Pilihan: 30 / 50 / 70 PG</span>' +
         '<span class="pill pill-yellow">&#9201; Waktu: ' + QuizApi.escapeHtml(_umumPolicy.timeLabel) + '</span>' +
-        '<span class="pill pill-green">&#127919; ' + QuizApi.escapeHtml(_umumPolicy.questionModeLabel) + '</span>' +
+        '<span class="pill pill-green">&#127919; ' + QuizApi.escapeHtml(_umumPolicy.topicModeLabel || '1 Topik Umum') + '</span>' +
         '<span class="pill pill-orange">&#128188; ' + QuizApi.escapeHtml(_umumPolicy.difficultyLabel) + '</span>';
     }
 
     var listEl = QuizApi.byId('umum-rules-list');
     if (!listEl) return;
     var items = (rules && rules.items && rules.items.length > 0) ? rules.items : [
-      'Format sesi Ilmu Umum: 30 soal Pilihan Ganda profesional (tanpa esai) berbatas waktu 5 menit.',
-      'Raih 1 sampai 3 Bintang di setiap kategori untuk meningkatkan statistik nilaimu.'
+      'Format sesi Ilmu Umum: 30/50/70 soal Pilihan Ganda profesional (tanpa esai) berbatas waktu 5 menit.',
+      'Raih bintang untuk naik kelas otomatis dari Beginner Pro -> Advance Pro -> Expert Pro (hingga 98% total soal).'
     ];
     var html = '';
     for (var i = 0; i < items.length; i++) {
@@ -410,29 +475,70 @@ var QuizMenu = (function () {
       return;
     }
 
-    var qCountLabel = (_umumPolicy && _umumPolicy.questionCount) ? _umumPolicy.questionCount : 30;
+    var showTopics = !!(_umumPolicy && _umumPolicy.showTopics);
+    var qCountLabel = _umumQuestionCount || 30;
+    var multLabel = (qCountLabel >= 70) ? '3&times; &#9733;' : ((qCountLabel >= 50) ? '2&times; &#9733;' : '1&times; &#9733;');
     var tLabel = (_umumPolicy && _umumPolicy.timeLabel) ? _umumPolicy.timeLabel : '5 menit';
+
+    if (!showTopics) {
+      var chSec = QuizApi.byId('umum-chapter-section');
+      if (chSec) chSec.className = 'section-box hidden';
+    }
 
     var html = '';
     for (var i = 0; i < _subjects.length; i++) {
       var s = _subjects[i];
       var colorClass = 'sub-color-' + (i % 6);
-      var selectedClass = (_selectedSubject && _selectedSubject.id === s.id) ? ' selected-subject' : '';
-      html += '<div class="subject-card ' + colorClass + selectedClass + '" onclick="QuizMenu.selectUmumCategory(' + s.id + ')" style="cursor:pointer;">';
-      html += '<div style="margin-bottom:6px;"><span class="pill pill-yellow" style="font-size:11px;padding:2px 8px;">PROFESIONAL &bull; ' + qCountLabel + ' PG</span></div>';
-      html += '<div class="subject-name">' + QuizApi.escapeHtml(s.name) + '</div>';
-      html += '<div class="subject-meta">Topik Tuntas: ' + (s.completedChapters || 0) + '/' + (s.totalChapters || 0) + ' &bull; &#9201; ' + QuizApi.escapeHtml(tLabel) + '</div>';
-      html += '<div class="subject-meta">&#9733; ' + (s.earnedStars || 0) + ' Bintang &bull; Skor ' + (s.totalBestScore || 0) + '</div>';
-      html += '<div style="margin-top:8px;">';
-      html += '<button type="button" class="btn btn-green btn-sm" style="margin-right:4px;" onclick="if(event && event.stopPropagation) event.stopPropagation(); QuizGame.start(' + s.id + ', 0);">&#9654; Mulai ' + qCountLabel + ' Soal</button>';
-      html += '<span class="btn btn-sm" style="background:#FFFFFF;color:#1E293B;font-weight:bold;padding:4px 8px;border-radius:6px;display:inline-block;font-size:12px;">Lihat Topik &raquo;</span>';
-      html += '</div>';
-      html += '</div>';
+      var selectedClass = (showTopics && _selectedSubject && _selectedSubject.id === s.id) ? ' selected-subject' : '';
+
+      if (showTopics) {
+        html += '<div class="subject-card ' + colorClass + selectedClass + '" onclick="QuizMenu.selectUmumCategory(' + s.id + ')" style="cursor:pointer;">';
+        html += '<div style="margin-bottom:6px;"><span class="pill pill-yellow" style="font-size:11px;padding:2px 8px;">SPESIFIK TOPIK &bull; ' + (s.totalChapters || 10) + ' Topik</span></div>';
+        html += '<div class="subject-name">' + QuizApi.escapeHtml(s.name) + '</div>';
+        html += '<div class="subject-meta">Bank Soal: ' + (s.totalQuestions || 200) + ' PG &bull; &#9201; ' + QuizApi.escapeHtml(tLabel) + '</div>';
+        html += '<div class="subject-meta">&#9733; ' + (s.earnedStars || 0) + ' Bintang &bull; Skor ' + (s.totalBestScore || 0) + '</div>';
+        html += '<div style="margin-top:8px;"><span class="btn btn-sm" style="background:#FFFFFF;color:#1E293B;font-weight:bold;padding:4px 10px;border-radius:6px;display:inline-block;font-size:12px;">Pilih Topik Spesifik &raquo;</span></div>';
+        html += '</div>';
+      } else {
+        html += '<div class="subject-card ' + colorClass + '" onclick="QuizGame.start(' + s.id + ', 0, ' + qCountLabel + ')" style="cursor:pointer;">';
+        html += '<div style="margin-bottom:6px;"><span class="pill pill-yellow" style="font-size:11px;padding:2px 8px;">1 TOPIK UMUM &bull; ' + multLabel + '</span></div>';
+        html += '<div class="subject-name">' + QuizApi.escapeHtml(s.name) + '</div>';
+        html += '<div class="subject-meta">Acak Penuh dari ' + (s.totalQuestions || 200) + ' Soal &bull; &#9201; ' + QuizApi.escapeHtml(tLabel) + '</div>';
+        html += '<div class="subject-meta">&#9733; ' + (s.earnedStars || 0) + ' Bintang &bull; Skor ' + (s.totalBestScore || 0) + '</div>';
+        html += '<div style="margin-top:8px;"><button type="button" class="btn btn-green btn-sm" onclick="if(event && event.stopPropagation) event.stopPropagation(); QuizGame.start(' + s.id + ', 0, ' + qCountLabel + ');">&#9654; Mulai ' + qCountLabel + ' Soal (' + multLabel + ')</button></div>';
+        html += '</div>';
+      }
     }
     wrap.innerHTML = html;
   }
 
+  function renderUmumChapterRows(list) {
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var ch = list[i];
+      var doneClass = ch.isCompleted ? ' chapter-done' : '';
+      html += '<div class="chapter-row clearfix' + doneClass + '">';
+      html += '<div class="chapter-info">';
+      html += '<div class="chapter-title">' + QuizApi.escapeHtml(ch.title) + '</div>';
+      html += '<div class="chapter-progress">';
+      if (ch.isCompleted) {
+        html += QuizApi.renderStarsHtml(Math.min(ch.bestStars, 3), 3) + ' <strong>Tuntas</strong> &bull; Rekor Bintang: <strong>' + ch.bestStars + '</strong> &bull; Skor: <strong>' + ch.bestScore + '</strong> &bull; (' + ch.questionCount + ' soal topik ini)';
+      } else {
+        html += 'Topik spesifik &bull; (' + ch.questionCount + ' soal tersedia pada topik ini)';
+      }
+      html += '</div></div>';
+      html += '<div class="chapter-action">';
+      html += '<button type="button" class="btn btn-green" onclick="QuizGame.start(' + _selectedSubject.id + ', ' + ch.id + ', ' + _umumQuestionCount + ')">Mulai Topik Ini &raquo;</button>';
+      html += '</div></div>';
+    }
+    return html;
+  }
+
   function selectUmumCategory(subjectId) {
+    if (!(_umumPolicy && _umumPolicy.showTopics)) {
+      QuizGame.start(subjectId, 0, _umumQuestionCount);
+      return;
+    }
     for (var i = 0; i < _subjects.length; i++) {
       if (_subjects[i].id === subjectId) {
         _selectedSubject = _subjects[i];
@@ -444,7 +550,7 @@ var QuizMenu = (function () {
 
     var sec = QuizApi.byId('umum-chapter-section');
     sec.className = 'section-box';
-    QuizApi.byId('umum-selected-cat-title').innerHTML = '&#127760; Topik Kategori: ' + QuizApi.escapeHtml(_selectedSubject.name);
+    QuizApi.byId('umum-selected-cat-title').innerHTML = '&#127760; Topik Spesifik: ' + QuizApi.escapeHtml(_selectedSubject.name);
     QuizApi.byId('umum-chapter-list').innerHTML = '<p>Memuat daftar topik...</p>';
 
     QuizApi.request('GET', '/quiz/api/chapters?subjectId=' + subjectId, null, function (err, data) {
@@ -457,7 +563,7 @@ var QuizMenu = (function () {
       if (list.length === 0) {
         wrap.innerHTML = '<p>Belum ada topik pada kategori ini.</p>';
       } else {
-        wrap.innerHTML = renderChapterRows(list);
+        wrap.innerHTML = renderUmumChapterRows(list);
       }
       if (sec.scrollIntoView) sec.scrollIntoView(true);
     });
@@ -466,6 +572,7 @@ var QuizMenu = (function () {
   return {
     loadSubjects: loadSubjects,
     loadUmumDashboard: loadUmumDashboard,
+    setUmumQuestionCount: setUmumQuestionCount,
     selectUmumCategory: selectUmumCategory,
     onGradeFilterChange: onGradeFilterChange,
     setSemesterView: setSemesterView,

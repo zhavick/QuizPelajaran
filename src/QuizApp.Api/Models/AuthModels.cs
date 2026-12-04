@@ -35,4 +35,5 @@ public sealed record StudentProfileDto(
     int? GradeLevel,
     string? HomeroomTeacher,
     bool ProfileCompleted,
-    LifeStatus Lives);
+    LifeStatus Lives,
+    string ProTier = "Beginner Pro");

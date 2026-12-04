@@ -29,6 +29,9 @@ public sealed class ActiveQuizSession
     public int TimeLimitSeconds { get; init; }
     public DateTime? ExpiresAtUtc { get; init; }
     public string Difficulty { get; init; } = "menengah";
+    public int RequestedQuestionCount { get; init; }
+    public int StarMultiplier { get; init; } = 1;
+    public bool ShowTopicsMode { get; init; }
     public bool DeductLifeOnWrong { get; init; } = true;
     public int PassingScorePercent { get; init; } = 50;
     public DateTime CreatedAtUtc { get; init; }

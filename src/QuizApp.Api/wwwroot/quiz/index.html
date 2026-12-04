@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>Petualangan Kuis Pintar - SDIT Darul Hikmah</title>
-  <link rel="stylesheet" href="/quiz/css/style.css?v=20261205">
+  <link rel="stylesheet" href="/quiz/css/style.css?v=20261206">
 </head>
 <body class="theme-sd">
   <div id="app-shell" class="app-shell">
@@ -284,9 +284,19 @@
         </ul>
       </div>
 
-      <!-- 2. Statistik Nilai Pribadi -->
+      <!-- 2. Statistik Nilai & Tingkatan Profesional Otomatis -->
       <div class="section-box">
-        <h3 class="section-title">&#128202; 2. Statistik Nilai Kamu</h3>
+        <h3 class="section-title">&#128202; 2. Statistik Nilai &amp; Tingkatan Profesional</h3>
+        <div id="umum-tier-box" class="pro-tier-box">
+          <div class="clearfix" style="margin-bottom:8px;">
+            <span id="umum-tier-badge" class="pro-tier-badge tier-beginner">&#129353; Beginner Pro</span>
+            <span id="umum-tier-next" class="pro-tier-next">Kumpulkan bintang untuk naik otomatis ke Advance Pro</span>
+          </div>
+          <div class="pro-progress-track">
+            <div id="umum-tier-bar-fill" class="pro-progress-fill" style="width:0%;"></div>
+          </div>
+          <div id="umum-tier-meta" class="pro-tier-meta">0 / 118 Bintang (0%) &bull; Target Naik Kelas Expert Pro: 98% dari seluruh soal</div>
+        </div>
         <div class="umum-stats-grid clearfix">
           <div class="umum-stat-tile tile-gold">
             <div class="umum-stat-label">Total Bintang</div>
@@ -313,7 +323,15 @@
 
       <!-- 3. List Kategori Ilmu Umum -->
       <div class="section-box">
-        <h3 class="section-title">&#128218; 3. List Kategori Ilmu Umum</h3>
+        <div class="clearfix" style="margin-bottom:10px;">
+          <h3 class="section-title" style="margin-bottom:6px;">&#128218; 3. List Kategori Ilmu Umum</h3>
+          <div id="umum-qcount-bar" class="qcount-bar clearfix">
+            <span class="qcount-label">Pilih Jumlah Pertanyaan (semakin banyak = bintang lebih cepat):</span>
+            <button type="button" id="btn-qc-30" class="qcount-btn qcount-btn-active" onclick="QuizMenu.setUmumQuestionCount(30)">30 Soal (1&times; &#9733;)</button>
+            <button type="button" id="btn-qc-50" class="qcount-btn" onclick="QuizMenu.setUmumQuestionCount(50)">50 Soal (2&times; &#9733;)</button>
+            <button type="button" id="btn-qc-70" class="qcount-btn" onclick="QuizMenu.setUmumQuestionCount(70)">70 Soal (3&times; &#9733;)</button>
+          </div>
+        </div>
         <div id="umum-category-list" class="subject-grid clearfix"></div>
       </div>
 
@@ -423,6 +441,8 @@
         <div id="result-stars" class="result-stars">&#9733;&#9733;&#9733;</div>
         <div id="result-subtitle" class="result-subtitle">Luar biasa! Kamu berhasil menyelesaikan bab ini!</div>
 
+        <div id="result-tier-promo" class="info-banner hidden"></div>
+
         <div class="result-stats clearfix">
           <div class="stat-box stat-gold">
             <div class="stat-label">Skor Akhir</div>
@@ -476,11 +496,11 @@
   </div>
 
   <!-- Pure ES5 Scripts (Kompatibel iPad 1 Safari iOS 5.1.1) -->
-  <script src="/quiz/js/api.js?v=20261205"></script>
-  <script src="/quiz/js/auth.js?v=20261205"></script>
-  <script src="/quiz/js/menu.js?v=20261205"></script>
-  <script src="/quiz/js/game.js?v=20261205"></script>
-  <script src="/quiz/js/hall-of-fame.js?v=20261205"></script>
-  <script src="/quiz/js/app.js?v=20261205"></script>
+  <script src="/quiz/js/api.js?v=20261206"></script>
+  <script src="/quiz/js/auth.js?v=20261206"></script>
+  <script src="/quiz/js/menu.js?v=20261206"></script>
+  <script src="/quiz/js/game.js?v=20261206"></script>
+  <script src="/quiz/js/hall-of-fame.js?v=20261206"></script>
+  <script src="/quiz/js/app.js?v=20261206"></script>
 </body>
 </html>

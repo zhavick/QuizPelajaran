@@ -255,8 +255,10 @@
    * Penambahan `LevelRules.ComputeNextPromotion` (`SD 1→6 → SMP 7→9 → SMA 10→12 → UMUM`).
 2. **Bank Soal Ilmu Umum Profesional/Dewasa (1.200 Soal / 100% PG Tanpa Esai):**
    * Seeding idempoten via `src/QuizApp.Api/Data/seed_ilmu_umum.csv` & salinan master `BankSoal/bank_soal_ilmu_umum_1200_soal.csv` (6 kategori × 10 topik × 20 PG = 1.200 soal 100% Pilihan Ganda tingkat dewasa/profesional, 0 Esai, 20 soal bergambar `.jpg` per kategori).
-   * Setiap sesi Ilmu Umum menarik default **30 soal PG** dengan **batas waktu 5 menit (`300 detik`)** ber-countdown di HUD iPad 1 & validasi waktu server di `PlayEndpoints.cs` / `QuizSessionStore.cs`.
-   * Seluruh kebijakan Ilmu Umum (`umum_question_count`, `umum_time_limit_seconds`, `umum_difficulty`, `umum_allow_essay`, `umum_points_per_question`, `umum_shuffle_questions`, `umum_passing_score_percent`, `umum_deduct_life_on_wrong`) dapat dikonfigurasi langsung oleh Admin di **Modul 3: Konfigurasi Aplikasi**.
+   * Setiap sesi Ilmu Umum mendukung pilihan **30 Soal (`1×`★)**, **50 Soal (`2×`★)**, dan **70 Soal (`3×`★)** dengan **batas waktu 5 menit (`300 detik`)** ber-countdown di HUD iPad 1 & validasi waktu server di `PlayEndpoints.cs` / `QuizSessionStore.cs`.
+   * Toggle Admin **`umum_show_topics` (`true`/`false`)**: saat `false`, tampil 1 topik umum yang mengacak penuh seluruh 200 soal di kategori tersebut; saat `true`, topik spesifik ditampilkan dan kuis fokus hanya pada topik terpilih.
+   * Sistem kenaikan tingkat otomatis (`ProTierService.cs`): **Beginner Pro** → **Advance Pro (`49%`)** → **Expert Pro (`98%` dari total seluruh soal Ilmu Umum)** berdasarkan akumulasi bintang (tidak dapat dipilih manual), lengkap dengan riwayat & Audit Trail `PRO_PROMOTE`.
+   * Seluruh kebijakan Ilmu Umum (`umum_show_topics`, `umum_question_count`, `umum_time_limit_seconds`, `umum_difficulty`, `umum_allow_essay`, `umum_points_per_question`, `umum_shuffle_questions`, `umum_passing_score_percent`, `umum_deduct_life_on_wrong`, `umum_advance_threshold_percent`, `umum_expert_threshold_percent`) dapat dikonfigurasi langsung oleh Admin di **Modul 3: Konfigurasi Aplikasi**.
 3. **Alur Klien ES5 iPad 1 & API Baru (`AuthEndpoints.cs`, `CurriculumEndpoints.cs`, `/quiz/`):**
    * Layar pilihan awal 2 kartu: **1. Akses Ilmu Umum** vs **2. Pelajaran Berdasarkan Kelas**.
    * Akun `UMUM` langsung aktif (`profile_completed = 1`) menuju **Dashboard Ilmu Umum** (`view-umum-dashboard`) berisi Informasi Aturan, Statistik Nilai Pribadi, dan List Kategori Ilmu Umum (tema `.theme-umum`).

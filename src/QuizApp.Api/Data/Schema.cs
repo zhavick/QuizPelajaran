@@ -20,6 +20,7 @@ public static class Schema
             grade_level INTEGER NULL CHECK (grade_level IS NULL OR (grade_level BETWEEN 0 AND 12)),
             homeroom_teacher TEXT NULL,
             profile_completed INTEGER NOT NULL DEFAULT 0,
+            pro_tier TEXT NOT NULL DEFAULT 'Beginner Pro',
             lives INTEGER NOT NULL DEFAULT 5 CHECK (lives BETWEEN 0 AND 5),
             lives_updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
@@ -147,8 +148,19 @@ public static class Schema
         using var conn = db.Open();
         conn.Exec(Sql);
         MigrateUsersTableIfNeeded(conn);
+        MigrateUsersProTierColumnIfNeeded(conn);
         MigrateQuestionsDifficultyColumnIfNeeded(conn);
         QuizApp.Api.Services.AppSettingsService.EnsureDefaults(conn);
+    }
+
+    private static void MigrateUsersProTierColumnIfNeeded(Microsoft.Data.Sqlite.SqliteConnection conn)
+    {
+        var cols = conn.Query("PRAGMA table_info(users)");
+        var hasProTier = cols.Any(r => string.Equals(r.S("name"), "pro_tier", StringComparison.OrdinalIgnoreCase));
+        if (!hasProTier)
+        {
+            conn.Exec("ALTER TABLE users ADD COLUMN pro_tier TEXT NOT NULL DEFAULT 'Beginner Pro';");
+        }
     }
 
     private static void MigrateQuestionsDifficultyColumnIfNeeded(Microsoft.Data.Sqlite.SqliteConnection conn)

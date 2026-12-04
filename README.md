@@ -1,7 +1,7 @@
 # 🌟 QuizPelajaran — Platform Game Kuis Edukasi Multi-Jenjang & Multi-Semester
 
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/)
-[![Tests](https://img.shields.io/badge/Tests-59%20Passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-60%20Passed-brightgreen.svg)]()
 [![Target Client](https://img.shields.io/badge/Client-Apple%20iPad%201%20(iOS%205.1.1)%20%2B%20Modern%20Web-orange.svg)]()
 [![Database](https://img.shields.io/badge/Database-SQLite%20(WAL%20Mode)-lightgrey.svg)]()
 [![Customized for](https://img.shields.io/badge/School-SDIT%20Darul%20Hikmah-emerald.svg)]()
@@ -91,7 +91,12 @@ Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
 ### Mode Akses Awal, Dashboard Ilmu Umum (Profesional 30 PG / 5 Menit) & Kenaikan Jenjang Otomatis
 * **2 Pilihan Awal**: Pengguna memilih antara **1. Akses Ilmu Umum** (`UMUM`) atau **2. Pelajaran Sekolah Berdasarkan Kelas** (`SD` 1–6, `SMP` 7–9, `SMA` 10–12).
 * **Dashboard Ilmu Umum Profesional**: Akun `UMUM` langsung masuk tanpa form sekolah/wali kelas ke halaman khusus berisi **Informasi Aturan & Kebijakan**, **Statistik Nilai Pribadi**, dan **List Kategori Ilmu Umum** (**1.200 soal 100% Pilihan Ganda profesional/dewasa tanpa esai** — 200 soal per kategori).
-* **Sesi 30 Soal PG + Timer 5 Menit & Kebijakan Admin**: Setiap sesi Ilmu Umum menyajikan default **30 soal Pilihan Ganda profesional** dengan **batas waktu 5 menit (`300 detik`)** ber-timer countdown real-time (otomatis selesai saat waktu habis & divalidasi server). Seluruh kebijakan (jumlah soal, batas waktu, tingkat kesulitan, mode esai, poin, batas lulus %, pengacakan, dan pengurangan nyawa) dapat diatur langsung di **Panel Admin → 3. Konfigurasi Aplikasi**.
+* **Sesi 30 / 50 / 70 Soal PG + Pengali Bintang + Timer 5 Menit & Toggle Topik Admin**:
+  * Admin mengatur `umum_show_topics` (`false` = 1 topik umum acak penuh seluruh kategori; `true` = tampilkan topik spesifik dan kuis fokus pada topik terpilih).
+  * User bebas memilih **30 Soal (`1×` maks 3★)**, **50 Soal (`2×` maks 6★)**, atau **70 Soal (`3×` maks 9★)** — semakin besar jumlah soal, semakin cepat mengumpulkan bintang!
+  * Batas waktu default **5 menit (`300 detik`)** ber-countdown real-time (validasi server) dan seluruh parameter kebijakan diatur dari **Panel Admin → 3. Konfigurasi Aplikasi**.
+* **Tingkatan Profesional Otomatis (Beginner Pro → Advance Pro → Expert Pro hingga 98%)**:
+  * Tidak dapat dipilih manual; semua pengguna Ilmu Umum memulai dari **Beginner Pro** dan naik otomatis berdasarkan akumulasi bintang ke **Advance Pro (`49%`)** lalu **Expert Pro (`98%` dari total seluruh soal Ilmu Umum)**.
 * **Laporan Kelulusan & Kenaikan Jenjang Otomatis**: Siswa kelas tertentu dapat melaporkan kelulusan/kenaikan kelas (`POST /quiz/api/profile/graduate`) agar otomatis naik tingkat (`SD 1→6 → SMP 7→9 → SMA 10→12 → UMUM`) dengan riwayat tersimpan di tabel `user_graduations` tanpa menghapus skor lama.
 
 ---
