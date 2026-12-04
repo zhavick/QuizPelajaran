@@ -253,8 +253,10 @@
    * Perluasan `CHECK (education_level IN ('SD','SMP','SMA','UMUM','KULIAH'))` pada tabel `users` beserta migrasi otomatis tanpa kehilangan data untuk database eksisting.
    * Penambahan tabel ke-10 `user_graduations` untuk mencatat riwayat kelulusan & kenaikan kelas/jenjang siswa.
    * Penambahan `LevelRules.ComputeNextPromotion` (`SD 1→6 → SMP 7→9 → SMA 10→12 → UMUM`).
-2. **Bank Soal Ilmu Umum (1.200 Soal / 200 Soal per Kategori × 6 Kategori):**
-   * Seeding idempoten via `src/QuizApp.Api/Data/seed_ilmu_umum.csv` & salinan master `BankSoal/bank_soal_ilmu_umum_1200_soal.csv` (6 kategori × 10 bab × 20 soal = 1.200 soal; tepat 180 PG + 20 Esai + 20 soal bergambar `.jpg` per kategori).
+2. **Bank Soal Ilmu Umum Profesional/Dewasa (1.200 Soal / 100% PG Tanpa Esai):**
+   * Seeding idempoten via `src/QuizApp.Api/Data/seed_ilmu_umum.csv` & salinan master `BankSoal/bank_soal_ilmu_umum_1200_soal.csv` (6 kategori × 10 topik × 20 PG = 1.200 soal 100% Pilihan Ganda tingkat dewasa/profesional, 0 Esai, 20 soal bergambar `.jpg` per kategori).
+   * Setiap sesi Ilmu Umum menarik default **30 soal PG** dengan **batas waktu 5 menit (`300 detik`)** ber-countdown di HUD iPad 1 & validasi waktu server di `PlayEndpoints.cs` / `QuizSessionStore.cs`.
+   * Seluruh kebijakan Ilmu Umum (`umum_question_count`, `umum_time_limit_seconds`, `umum_difficulty`, `umum_allow_essay`, `umum_points_per_question`, `umum_shuffle_questions`, `umum_passing_score_percent`, `umum_deduct_life_on_wrong`) dapat dikonfigurasi langsung oleh Admin di **Modul 3: Konfigurasi Aplikasi**.
 3. **Alur Klien ES5 iPad 1 & API Baru (`AuthEndpoints.cs`, `CurriculumEndpoints.cs`, `/quiz/`):**
    * Layar pilihan awal 2 kartu: **1. Akses Ilmu Umum** vs **2. Pelajaran Berdasarkan Kelas**.
    * Akun `UMUM` langsung aktif (`profile_completed = 1`) menuju **Dashboard Ilmu Umum** (`view-umum-dashboard`) berisi Informasi Aturan, Statistik Nilai Pribadi, dan List Kategori Ilmu Umum (tema `.theme-umum`).

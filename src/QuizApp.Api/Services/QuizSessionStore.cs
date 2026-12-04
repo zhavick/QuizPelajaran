@@ -25,6 +25,12 @@ public sealed class ActiveQuizSession
     public string EssayMode { get; init; } = "standard";
     public long ChapterId { get; init; }
     public string ChapterTitle { get; init; } = "";
+    public string LevelName { get; init; } = "";
+    public int TimeLimitSeconds { get; init; }
+    public DateTime? ExpiresAtUtc { get; init; }
+    public string Difficulty { get; init; } = "menengah";
+    public bool DeductLifeOnWrong { get; init; } = true;
+    public int PassingScorePercent { get; init; } = 50;
     public DateTime CreatedAtUtc { get; init; }
     public int TotalScore { get; set; }
     public int Streak { get; set; }

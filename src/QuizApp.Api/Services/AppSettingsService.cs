@@ -20,6 +20,14 @@ public static class AppSettingsService
         ("default_essay_points", "150", "Bobot poin default per soal Esai"),
         ("allow_registration", "true", "Izinkan pendaftaran akun siswa baru secara mandiri"),
         ("maintenance_mode", "false", "Mode pemeliharaan sementara (menampilkan pemberitahuan sistem)"),
+        ("umum_question_count", "30", "Jumlah soal per sesi pada mode Ilmu Umum (default 30 soal)"),
+        ("umum_time_limit_seconds", "300", "Batas waktu pengerjaan kuis Ilmu Umum dalam detik (300 = 5 menit, 0 = tanpa batas)"),
+        ("umum_difficulty", "professional", "Tingkat kesulitan kuis Ilmu Umum: semua | menengah | sulit | professional"),
+        ("umum_allow_essay", "false", "Izinkan soal esai pada mode Ilmu Umum (false = Pilihan Ganda semua)"),
+        ("umum_points_per_question", "100", "Bobot poin per soal benar pada mode Ilmu Umum"),
+        ("umum_shuffle_questions", "true", "Acak urutan soal pada setiap sesi Ilmu Umum"),
+        ("umum_passing_score_percent", "60", "Persentase minimum kelulusan / 1 Bintang pada kuis Ilmu Umum"),
+        ("umum_deduct_life_on_wrong", "true", "Kurangi 1 nyawa global saat jawaban salah di Ilmu Umum"),
         ("admin_password_hash", "", "Hash password admin kustom (kosong = gunakan appsettings.json)")
     };
 

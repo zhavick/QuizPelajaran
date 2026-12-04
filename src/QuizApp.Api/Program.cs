@@ -37,6 +37,25 @@ foreach (var seedFile in new[] { "seed_sd_kelas_1_3.csv", "seed_sd_tambahan.csv"
     }
 }
 
+// Sinkronisasi kebijakan Ilmu Umum profesional (100% PG tanpa esai, kuota default 30 soal, difficulty = professional)
+using (var syncConn = db.Open())
+{
+    syncConn.Exec(
+        """
+        DELETE FROM questions
+        WHERE type = 'essay'
+          AND subject_id IN (SELECT s.id FROM subjects s JOIN categories c ON c.id = s.category_id WHERE c.name = 'UMUM');
+
+        UPDATE subjects
+        SET pg_count = 30, essay_count = 0
+        WHERE category_id IN (SELECT id FROM categories WHERE name = 'UMUM');
+
+        UPDATE questions
+        SET difficulty = 'professional'
+        WHERE subject_id IN (SELECT s.id FROM subjects s JOIN categories c ON c.id = s.category_id WHERE c.name = 'UMUM');
+        """);
+}
+
 var tokenService = new TokenService(TokenService.LoadOrCreateKey(keyFullPath));
 
 builder.Services.AddSingleton(db);

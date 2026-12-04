@@ -8,10 +8,67 @@ var QuizGame = (function () {
   var _locked = false;
   var _blinkTimer = null;
   var _nextChapter = null;
+  var _countdownTimer = null;
+  var _remainingSeconds = 0;
+  var _timeLimitSeconds = 0;
+  var _finishing = false;
+
+  function formatCountdown(sec) {
+    var s = sec < 0 ? 0 : sec;
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function stopCountdown() {
+    if (_countdownTimer) {
+      clearInterval(_countdownTimer);
+      _countdownTimer = null;
+    }
+  }
+
+  function updateTimerHud() {
+    var el = QuizApi.byId('hud-timer');
+    if (!el) return;
+    if (_timeLimitSeconds <= 0) {
+      el.className = 'hud-pill hud-timer hidden';
+      return;
+    }
+    el.innerHTML = '&#9201; ' + formatCountdown(_remainingSeconds);
+    el.className = (_remainingSeconds <= 60) ? 'hud-pill hud-timer-warn' : 'hud-pill hud-timer';
+  }
+
+  function startCountdown(limitSec) {
+    stopCountdown();
+    _timeLimitSeconds = limitSec || 0;
+    _remainingSeconds = _timeLimitSeconds;
+    updateTimerHud();
+    if (_timeLimitSeconds <= 0) return;
+
+    _countdownTimer = setInterval(function () {
+      _remainingSeconds--;
+      updateTimerHud();
+      if (_remainingSeconds <= 0) {
+        stopCountdown();
+        if (!_finishing) {
+          _locked = true;
+          disableOptionButtons();
+          var fb = QuizApi.byId('answer-feedback');
+          if (fb) {
+            fb.className = 'feedback-bar fb-wrong';
+            fb.innerHTML = '&#9201; Waktu habis! Menyelesaikan sesi dan menghitung hasil...';
+          }
+          finishSession();
+        }
+      }
+    }, 1000);
+  }
 
   function start(subjectId, chapterId) {
     QuizApp.hideAlert();
+    stopCountdown();
     _nextChapter = null;
+    _finishing = false;
     QuizApi.request('GET', '/quiz/api/play?subjectId=' + subjectId + '&chapterId=' + chapterId, null, function (err, data) {
       if (err) {
         if (err.data && err.data.lives) QuizMenu.renderLives(err.data.lives);
@@ -35,6 +92,7 @@ var QuizGame = (function () {
       QuizApp.showView('view-play');
       QuizApi.byId('hud-score').innerHTML = 'Skor: 0';
       QuizApi.byId('hud-streak').className = 'hud-pill hud-green hidden';
+      startCountdown(data.timeLimitSeconds || 0);
       renderQuestion();
     });
   }
@@ -164,6 +222,17 @@ var QuizGame = (function () {
   }
 
   function handleAnswerResponse(data, selectedIndex) {
+    if (data && data.timeExpired) {
+      stopCountdown();
+      var fbExp = QuizApi.byId('answer-feedback');
+      if (fbExp) {
+        fbExp.className = 'feedback-bar fb-wrong';
+        fbExp.innerHTML = '&#9201; Waktu pengerjaan telah habis! Menghitung hasil akhir...';
+      }
+      finishSession();
+      return;
+    }
+
     QuizApi.byId('hud-score').innerHTML = 'Skor: ' + data.totalScore;
     if (data.streak >= 2) {
       var streakEl = QuizApi.byId('hud-streak');
@@ -264,7 +333,12 @@ var QuizGame = (function () {
   }
 
   function finishSession() {
+    if (_finishing) return;
+    _finishing = true;
+    stopBlink();
+    stopCountdown();
     QuizApi.request('POST', '/quiz/api/play/finish', { sessionId: _sessionId }, function (err, data) {
+      _finishing = false;
       if (err) {
         QuizApp.showAlert(err.message, 'error');
         QuizApp.showMenu();
@@ -286,7 +360,12 @@ var QuizGame = (function () {
           : (data.starsEarned === 1
             ? 'Bagus! Pelajaran selesai dengan 1 Bintang. Yuk tingkatkan lagi!'
             : 'Tetap semangat! Coba ulangi lagi untuk meraih Bintang pertamamu!'));
-      QuizApi.byId('result-subtitle').innerHTML = sub + (data.isNewBest ? ' &#127775; (Rekor Baru!)' : '');
+      var timeNote = '';
+      if (data.timeLimitSeconds && data.timeLimitSeconds > 0) {
+        var elap = data.elapsedSeconds || 0;
+        timeNote = ' | &#9201; Waktu: ' + formatCountdown(elap) + ' / ' + formatCountdown(data.timeLimitSeconds) + (data.timedOut ? ' (Waktu Habis)' : '');
+      }
+      QuizApi.byId('result-subtitle').innerHTML = sub + (data.isNewBest ? ' &#127775; (Rekor Baru!)' : '') + timeNote;
 
       var nextWrap = QuizApi.byId('result-next-wrap');
       var nextBtn = QuizApi.byId('btn-next-session');
@@ -332,6 +411,7 @@ var QuizGame = (function () {
   function confirmExit() {
     stopBlink();
     if (window.confirm('Yakin ingin keluar dari kuis ini? Progres sesi berjalan tidak akan disimpan.')) {
+      stopCountdown();
       QuizApp.showMenu();
     }
   }

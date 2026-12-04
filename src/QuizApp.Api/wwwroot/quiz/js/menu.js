@@ -367,13 +367,24 @@ var QuizMenu = (function () {
     });
   }
 
+  var _umumPolicy = null;
+
   function renderUmumRules(rules) {
+    _umumPolicy = (rules && rules.umumPolicy) ? rules.umumPolicy : null;
+    var strip = QuizApi.byId('umum-policy-strip');
+    if (strip && _umumPolicy) {
+      strip.innerHTML =
+        '<span class="pill pill-purple">&#128221; ' + _umumPolicy.questionCount + ' Soal / Sesi</span>' +
+        '<span class="pill pill-yellow">&#9201; Waktu: ' + QuizApi.escapeHtml(_umumPolicy.timeLabel) + '</span>' +
+        '<span class="pill pill-green">&#127919; ' + QuizApi.escapeHtml(_umumPolicy.questionModeLabel) + '</span>' +
+        '<span class="pill pill-orange">&#128188; ' + QuizApi.escapeHtml(_umumPolicy.difficultyLabel) + '</span>';
+    }
+
     var listEl = QuizApi.byId('umum-rules-list');
     if (!listEl) return;
     var items = (rules && rules.items && rules.items.length > 0) ? rules.items : [
-      'Setiap pemain memiliki 5 Nyawa Global yang pulih +1 nyawa setiap 60 menit.',
-      'Setiap topik terdiri dari Pilihan Ganda (100 poin) dan Esai (150 poin).',
-      'Raih 1 sampai 3 Bintang di setiap topik untuk meningkatkan statistik nilaimu.'
+      'Format sesi Ilmu Umum: 30 soal Pilihan Ganda profesional (tanpa esai) berbatas waktu 5 menit.',
+      'Raih 1 sampai 3 Bintang di setiap kategori untuk meningkatkan statistik nilaimu.'
     ];
     var html = '';
     for (var i = 0; i < items.length; i++) {
@@ -399,17 +410,23 @@ var QuizMenu = (function () {
       return;
     }
 
+    var qCountLabel = (_umumPolicy && _umumPolicy.questionCount) ? _umumPolicy.questionCount : 30;
+    var tLabel = (_umumPolicy && _umumPolicy.timeLabel) ? _umumPolicy.timeLabel : '5 menit';
+
     var html = '';
     for (var i = 0; i < _subjects.length; i++) {
       var s = _subjects[i];
       var colorClass = 'sub-color-' + (i % 6);
       var selectedClass = (_selectedSubject && _selectedSubject.id === s.id) ? ' selected-subject' : '';
       html += '<div class="subject-card ' + colorClass + selectedClass + '" onclick="QuizMenu.selectUmumCategory(' + s.id + ')" style="cursor:pointer;">';
-      html += '<div style="margin-bottom:6px;"><span class="pill pill-yellow" style="font-size:11px;padding:2px 8px;">ILMU UMUM</span></div>';
+      html += '<div style="margin-bottom:6px;"><span class="pill pill-yellow" style="font-size:11px;padding:2px 8px;">PROFESIONAL &bull; ' + qCountLabel + ' PG</span></div>';
       html += '<div class="subject-name">' + QuizApi.escapeHtml(s.name) + '</div>';
-      html += '<div class="subject-meta">Topik Tuntas: ' + (s.completedChapters || 0) + '/' + (s.totalChapters || 0) + '</div>';
+      html += '<div class="subject-meta">Topik Tuntas: ' + (s.completedChapters || 0) + '/' + (s.totalChapters || 0) + ' &bull; &#9201; ' + QuizApi.escapeHtml(tLabel) + '</div>';
       html += '<div class="subject-meta">&#9733; ' + (s.earnedStars || 0) + ' Bintang &bull; Skor ' + (s.totalBestScore || 0) + '</div>';
-      html += '<div style="margin-top:8px;"><span class="btn btn-sm" style="background:#FFFFFF;color:#1E293B;font-weight:bold;padding:3px 8px;border-radius:6px;display:inline-block;font-size:12px;">Buka Topik Kuis &raquo;</span></div>';
+      html += '<div style="margin-top:8px;">';
+      html += '<button type="button" class="btn btn-green btn-sm" style="margin-right:4px;" onclick="if(event && event.stopPropagation) event.stopPropagation(); QuizGame.start(' + s.id + ', 0);">&#9654; Mulai ' + qCountLabel + ' Soal</button>';
+      html += '<span class="btn btn-sm" style="background:#FFFFFF;color:#1E293B;font-weight:bold;padding:4px 8px;border-radius:6px;display:inline-block;font-size:12px;">Lihat Topik &raquo;</span>';
+      html += '</div>';
       html += '</div>';
     }
     wrap.innerHTML = html;

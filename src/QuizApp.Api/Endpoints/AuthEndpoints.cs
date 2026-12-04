@@ -357,6 +357,30 @@ public static class AuthEndpoints
         var pgPoints = AppSettingsService.GetInt(db, "default_pg_points", 100);
         var essayPoints = AppSettingsService.GetInt(db, "default_essay_points", 150);
 
+        var umumQuestionCount = Math.Clamp(AppSettingsService.GetInt(db, "umum_question_count", 30), 5, 100);
+        var umumTimeLimitSeconds = Math.Clamp(AppSettingsService.GetInt(db, "umum_time_limit_seconds", 300), 0, 7200);
+        var umumDifficulty = AppSettingsService.GetString(db, "umum_difficulty", "professional").Trim().ToLowerInvariant();
+        var umumAllowEssay = AppSettingsService.GetBool(db, "umum_allow_essay", false);
+        var umumPoints = Math.Clamp(AppSettingsService.GetInt(db, "umum_points_per_question", 100), 10, 1000);
+        var umumPassingPercent = Math.Clamp(AppSettingsService.GetInt(db, "umum_passing_score_percent", 60), 10, 95);
+        var umumDeductLife = AppSettingsService.GetBool(db, "umum_deduct_life_on_wrong", true);
+
+        var diffLabel = umumDifficulty switch
+        {
+            "professional" => "Profesional / Dewasa (Sangat Sulit & Analitis)",
+            "sulit" => "Sulit (Menengah–Tinggi)",
+            "menengah" => "Menengah",
+            _ => "Semua Tingkat Kesulitan"
+        };
+
+        var timeLabel = umumTimeLimitSeconds > 0
+            ? $"{umumTimeLimitSeconds / 60} menit" + (umumTimeLimitSeconds % 60 > 0 ? $" {umumTimeLimitSeconds % 60} detik" : "")
+            : "Tanpa Batas Waktu";
+
+        var questionModeLabel = umumAllowEssay
+            ? "Pilihan Ganda & Esai"
+            : "100% Pilihan Ganda (Tanpa Esai)";
+
         return new
         {
             maxLives,
@@ -364,18 +388,34 @@ public static class AuthEndpoints
             fullRecoveryMinutes = maxLives * recoveryMinutes,
             pgPoints,
             essayPoints,
+            umumPolicy = new
+            {
+                questionCount = umumQuestionCount,
+                timeLimitSeconds = umumTimeLimitSeconds,
+                timeLabel,
+                difficulty = umumDifficulty,
+                difficultyLabel = diffLabel,
+                allowEssay = umumAllowEssay,
+                questionModeLabel,
+                pointsPerQuestion = umumPoints,
+                passingScorePercent = umumPassingPercent,
+                deductLifeOnWrong = umumDeductLife
+            },
             starThresholds = new[]
             {
                 new { stars = 3, label = "Nilai >= 85% (Sangat Baik)" },
-                new { stars = 2, label = "Nilai 70% - 84% (Baik)" },
-                new { stars = 1, label = "Nilai 50% - 69% (Cukup)" }
+                new { stars = 2, label = "Nilai 75% - 84% (Baik)" },
+                new { stars = 1, label = $"Nilai {umumPassingPercent}% - 74% (Lulus)" }
             },
             items = new[]
             {
-                $"Setiap akun memiliki {maxLives} Nyawa Global. Salah menjawab mengurangi 1 nyawa dan pulih +1 nyawa setiap {recoveryMinutes} menit.",
-                $"Setiap sesi kategori terdiri dari soal Pilihan Ganda ({pgPoints} poin/soal) dan Esai ({essayPoints} poin/soal) yang diacak otomatis.",
-                "Anti-bocoran kunci: saat jawaban pilihan ganda salah, sistem tidak membocorkan kunci jawaban agar pemain terdorong belajar dan mencoba lagi.",
-                "Raih 1 hingga 3 Bintang per topik (>=50% = 1 Bintang, >=70% = 2 Bintang, >=85% = 3 Bintang); rekor terbaik otomatis tersimpan di statistikmu."
+                $"Format Sesi Ilmu Umum: tepat {umumQuestionCount} butir soal {questionModeLabel} dengan bobot {umumPoints} poin per soal benar.",
+                $"Tingkat Kesulitan: {diffLabel} — dirancang khusus untuk kalangan dewasa & profesional.",
+                $"Batas Waktu Pengerjaan: {timeLabel} per sesi (timer berjalan otomatis dan sesi berakhir ketika waktu habis).",
+                umumDeductLife
+                    ? $"Nyawa Global: {maxLives} nyawa tersedia (salah menjawab mengurangi 1 nyawa, pulih +1 nyawa tiap {recoveryMinutes} menit)."
+                    : "Mode Ujian Berwaktu Aktif: jawaban salah tidak mengurangi nyawa, fokus pada akurasi & kecepatan waktu.",
+                $"Anti-bocoran kunci & penilaian bintang: jawaban salah tidak menampilkan kunci benar; raih 1–3 Bintang (minimal {umumPassingPercent}% untuk 1 Bintang, >=75% = 2 Bintang, >=85% = 3 Bintang)."
             }
         };
     }

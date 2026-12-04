@@ -427,6 +427,10 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Contains("data-master-tab=\"subjects\"", adminPageHtml);
         Assert.Contains("data-master-tab=\"chapters\"", adminPageHtml);
         Assert.Contains("data-master-tab=\"categories\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_question_count\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_time_limit_seconds\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_difficulty\"", adminPageHtml);
+        Assert.Contains("id=\"cfg-umum_allow_essay\"", adminPageHtml);
         foreach (var pgId in new[] { "pg-db-tables", "pg-ov-audits", "pg-users", "pg-audit", "pg-import-preview", "pg-subjects", "pg-chapters", "pg-categories", "pg-questions" })
         {
             Assert.Contains($"id=\"{pgId}\"", adminPageHtml);
@@ -469,12 +473,58 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
             Assert.Equal(200, s.GetProperty("questionCount").GetInt32());
         }
         Assert.True(umumDash.GetProperty("rules").GetProperty("items").GetArrayLength() >= 3);
+        Assert.Equal(30, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("questionCount").GetInt32());
+        Assert.Equal(300, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("timeLimitSeconds").GetInt32());
+        Assert.Equal("professional", umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("difficulty").GetString());
+        Assert.False(umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("allowEssay").GetBoolean());
         Assert.Equal(0, umumDash.GetProperty("userStats").GetProperty("totalPlays").GetInt64());
 
-        // Halaman klien game memiliki 2 pilihan awal (UMUM vs Sekolah), Dashboard Ilmu Umum, dan Form Kelulusan
+        // 13b. Mulai sesi Ilmu Umum default -> tepat 30 soal PG (0 Esai), batas waktu 300 detik (5 menit), tingkat professional
+        var firstUmumSubId = umumSubjects[0].GetProperty("id").GetInt64();
+        var umumPlayDefault = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0");
+        var umumPlayQuestions = umumPlayDefault.GetProperty("questions");
+        Assert.Equal(30, umumPlayQuestions.GetArrayLength());
+        Assert.Equal(300, umumPlayDefault.GetProperty("timeLimitSeconds").GetInt32());
+        Assert.Equal("professional", umumPlayDefault.GetProperty("difficulty").GetString());
+        Assert.All(umumPlayQuestions.EnumerateArray(), q => Assert.Equal("multiple_choice", q.GetProperty("type").GetString()));
+
+        // 13c. Ubah kebijakan Ilmu Umum via Konfigurasi Admin (25 soal, 420 detik = 7 menit, sulit, tanpa potong nyawa) -> cek langsung berlaku!
+        var updUmumPolicy = await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
+        {
+            settings = new Dictionary<string, string>
+            {
+                ["umum_question_count"] = "25",
+                ["umum_time_limit_seconds"] = "420",
+                ["umum_difficulty"] = "sulit",
+                ["umum_deduct_life_on_wrong"] = "false"
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, updUmumPolicy.StatusCode);
+
+        var umumPlayCustom = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstUmumSubId}&chapterId=0");
+        Assert.Equal(25, umumPlayCustom.GetProperty("questions").GetArrayLength());
+        Assert.Equal(420, umumPlayCustom.GetProperty("timeLimitSeconds").GetInt32());
+        Assert.Equal("sulit", umumPlayCustom.GetProperty("difficulty").GetString());
+        Assert.False(umumPlayCustom.GetProperty("deductLifeOnWrong").GetBoolean());
+
+        // Kembalikan kebijakan default
+        await adminHttp.PutAsJsonAsync("/quiz/api/admin/settings", new
+        {
+            settings = new Dictionary<string, string>
+            {
+                ["umum_question_count"] = "30",
+                ["umum_time_limit_seconds"] = "300",
+                ["umum_difficulty"] = "professional",
+                ["umum_deduct_life_on_wrong"] = "true"
+            }
+        });
+
+        // Halaman klien game memiliki 2 pilihan awal (UMUM vs Sekolah), Dashboard Ilmu Umum, Timer HUD, dan Form Kelulusan
         var gameHtml = await _http.GetStringAsync("/quiz/");
         Assert.Contains("id=\"mode-choice-panel\"", gameHtml);
         Assert.Contains("id=\"view-umum-dashboard\"", gameHtml);
+        Assert.Contains("id=\"umum-policy-strip\"", gameHtml);
+        Assert.Contains("id=\"hud-timer\"", gameHtml);
         Assert.Contains("id=\"view-graduate\"", gameHtml);
 
         // 14. Informasi Kelulusan & Kenaikan Jenjang Otomatis (SD Kelas 6 -> SMP Kelas 7 -> ... -> SMA Kelas 12 -> UMUM)

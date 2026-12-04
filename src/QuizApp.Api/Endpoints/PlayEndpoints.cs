@@ -32,9 +32,10 @@ public static class PlayEndpoints
 
         using var conn = db.Open();
 
-        // Cek kuota 5 nyawa global
+        // Cek kuota 5 nyawa global (pada mode Ilmu Umum, bisa dinonaktifkan Admin via umum_deduct_life_on_wrong = false)
         var lifeStatus = LifeService.Get(conn, userId, now);
-        if (lifeStatus.CurrentLives <= 0)
+        var requireLives = !LevelRules.IsGeneralLevel(userLevel) || AppSettingsService.GetBool(db, "umum_deduct_life_on_wrong", true);
+        if (requireLives && lifeStatus.CurrentLives <= 0)
         {
             return Results.Json(new
             {
@@ -64,52 +65,148 @@ public static class PlayEndpoints
                 code = "LEVEL_MISMATCH"
             }, statusCode: 403);
 
-        // Validasi bab milik mata pelajaran terkait (memastikan kesesuaian bab & periode semester)
-        var chapter = conn.QueryOne(
-            """
-            SELECT id, subject_id, semester, semester_period, chapter_number, title
-            FROM chapters
-            WHERE id = @chapterId AND subject_id = @subjectId AND is_active = 1
-            """,
-            new { chapterId, subjectId });
+        var isGeneral = LevelRules.IsGeneralLevel(subject.S("level_name"));
+
+        // Validasi bab milik mata pelajaran terkait (untuk UMUM, chapterId=0 berarti main cepat 30 soal dari seluruh kategori)
+        Dictionary<string, object?>? chapter;
+        if (isGeneral && chapterId <= 0)
+        {
+            chapter = conn.QueryOne(
+                """
+                SELECT ch.id, ch.subject_id, ch.semester, ch.semester_period, ch.chapter_number, ch.title
+                FROM chapters ch
+                LEFT JOIN user_progress up ON up.chapter_id = ch.id AND up.user_id = @userId
+                WHERE ch.subject_id = @subjectId AND ch.is_active = 1
+                ORDER BY COALESCE(up.is_completed, 0) ASC, ch.semester ASC, ch.chapter_number ASC, ch.id ASC
+                LIMIT 1
+                """,
+                new { subjectId, userId });
+            if (chapter != null) chapterId = chapter.L("id");
+        }
+        else
+        {
+            chapter = conn.QueryOne(
+                """
+                SELECT id, subject_id, semester, semester_period, chapter_number, title
+                FROM chapters
+                WHERE id = @chapterId AND subject_id = @subjectId AND is_active = 1
+                """,
+                new { chapterId, subjectId });
+        }
 
         if (chapter == null)
             return Results.NotFound(new { error = "Bab tidak ditemukan pada mata pelajaran ini." });
 
-        // Ambil soal khusus dari chapterId ini (tidak pernah tercampur periode semester lain)
-        var qRows = conn.Query(
-            """
-            SELECT id, type, question_text, image_url, options_json, answer_key, points
-            FROM questions
-            WHERE subject_id = @subjectId AND chapter_id = @chapterId
-            """,
-            new { subjectId, chapterId });
-
-        if (qRows.Count == 0)
-            return Results.NotFound(new { error = "Belum ada soal pada bab ini." });
-
-        var pgLimit = Math.Max(1, subject.I("pg_count"));
-        var essayLimit = Math.Max(1, subject.I("essay_count"));
-
         var rng = Random.Shared;
-        var mcRows = qRows.Where(r => r.S("type") == "multiple_choice").OrderBy(_ => rng.Next()).ToList();
-        var tfRows = qRows.Where(r => r.S("type") == "true_false").OrderBy(_ => rng.Next()).ToList();
-        var esRows = qRows.Where(r => r.S("type") == "essay").OrderBy(_ => rng.Next()).Take(essayLimit).ToList();
-
-        // Gabungkan MC & TF sesuai kuota pg_count, lalu bagi ke Babak 1 (PG) & Babak 2 (PG/BS), Babak 3 (Esai)
-        var pgSelected = mcRows.Concat(tfRows).Take(pgLimit).ToList();
-        var mcSelected = pgSelected.Where(r => r.S("type") == "multiple_choice").ToList();
-        var tfSelected = pgSelected.Where(r => r.S("type") == "true_false").ToList();
-
-        var stage1Count = tfSelected.Count > 0 ? mcSelected.Count : (int)Math.Ceiling(mcSelected.Count / 2.0);
+        int timeLimitSeconds = 0;
+        string activeDifficulty = "menengah";
+        bool deductLifeOnWrong = true;
+        int passingScorePercent = 50;
+        int? pointsOverride = null;
         var ordered = new List<(Dictionary<string, object?> Row, int Stage)>();
 
-        for (var i = 0; i < mcSelected.Count; i++)
-            ordered.Add((mcSelected[i], i < stage1Count ? 1 : 2));
-        foreach (var r in tfSelected)
-            ordered.Add((r, 2));
-        foreach (var r in esRows)
-            ordered.Add((r, 3));
+        if (isGeneral)
+        {
+            // Baca kebijakan Ilmu Umum dari Konfigurasi Admin (app_settings)
+            var umumCount = Math.Clamp(AppSettingsService.GetInt(db, "umum_question_count", 30), 5, 100);
+            timeLimitSeconds = Math.Clamp(AppSettingsService.GetInt(db, "umum_time_limit_seconds", 300), 0, 7200);
+            activeDifficulty = AppSettingsService.GetString(db, "umum_difficulty", "professional").Trim().ToLowerInvariant();
+            var allowEssay = AppSettingsService.GetBool(db, "umum_allow_essay", false);
+            pointsOverride = Math.Clamp(AppSettingsService.GetInt(db, "umum_points_per_question", 100), 10, 1000);
+            var shuffleQuestions = AppSettingsService.GetBool(db, "umum_shuffle_questions", true);
+            deductLifeOnWrong = AppSettingsService.GetBool(db, "umum_deduct_life_on_wrong", true);
+            passingScorePercent = Math.Clamp(AppSettingsService.GetInt(db, "umum_passing_score_percent", 60), 10, 95);
+
+            var typeFilter = allowEssay ? "1=1" : "type IN ('multiple_choice','true_false')";
+            var chapterRows = conn.Query(
+                $"""
+                SELECT id, type, question_text, image_url, options_json, answer_key, points, COALESCE(difficulty, 'professional') AS difficulty
+                FROM questions
+                WHERE subject_id = @subjectId AND chapter_id = @chapterId AND {typeFilter}
+                """,
+                new { subjectId, chapterId });
+
+            var categoryRows = conn.Query(
+                $"""
+                SELECT id, type, question_text, image_url, options_json, answer_key, points, COALESCE(difficulty, 'professional') AS difficulty
+                FROM questions
+                WHERE subject_id = @subjectId AND chapter_id <> @chapterId AND {typeFilter}
+                """,
+                new { subjectId, chapterId });
+
+            if (chapterRows.Count == 0 && categoryRows.Count == 0)
+                return Results.NotFound(new { error = "Belum ada soal pada kategori Ilmu Umum ini." });
+
+            List<Dictionary<string, object?>> PrioritizeByDifficulty(List<Dictionary<string, object?>> src)
+            {
+                if (activeDifficulty == "semua" || string.IsNullOrWhiteSpace(activeDifficulty))
+                    return shuffleQuestions ? src.OrderBy(_ => rng.Next()).ToList() : src.OrderBy(r => r.L("id")).ToList();
+
+                var matched = src.Where(r => string.Equals(r.S("difficulty"), activeDifficulty, StringComparison.OrdinalIgnoreCase)).ToList();
+                var others = src.Where(r => !string.Equals(r.S("difficulty"), activeDifficulty, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (shuffleQuestions)
+                {
+                    matched = matched.OrderBy(_ => rng.Next()).ToList();
+                    others = others.OrderBy(_ => rng.Next()).ToList();
+                }
+                return matched.Concat(others).ToList();
+            }
+
+            // Ambil soal dari bab terpilih dahulu, lalu lengkapi otomatis dari pool kategori yang sama hingga tepat umumCount (default 30 soal PG)
+            var picked = new List<Dictionary<string, object?>>();
+            var pickedIds = new HashSet<long>();
+            foreach (var r in PrioritizeByDifficulty(chapterRows).Concat(PrioritizeByDifficulty(categoryRows)))
+            {
+                if (picked.Count >= umumCount) break;
+                var qid = r.L("id");
+                if (pickedIds.Add(qid)) picked.Add(r);
+            }
+
+            if (shuffleQuestions)
+                picked = picked.OrderBy(_ => rng.Next()).ToList();
+
+            var half = (int)Math.Ceiling(picked.Count / 2.0);
+            for (var i = 0; i < picked.Count; i++)
+            {
+                var stg = picked[i].S("type") == "essay" ? 3 : (i < half ? 1 : 2);
+                ordered.Add((picked[i], stg));
+            }
+        }
+        else
+        {
+            // Ambil soal khusus dari chapterId ini (tidak pernah tercampur periode semester lain)
+            var qRows = conn.Query(
+                """
+                SELECT id, type, question_text, image_url, options_json, answer_key, points
+                FROM questions
+                WHERE subject_id = @subjectId AND chapter_id = @chapterId
+                """,
+                new { subjectId, chapterId });
+
+            if (qRows.Count == 0)
+                return Results.NotFound(new { error = "Belum ada soal pada bab ini." });
+
+            var pgLimit = Math.Max(1, subject.I("pg_count"));
+            var essayLimit = Math.Max(1, subject.I("essay_count"));
+
+            var mcRows = qRows.Where(r => r.S("type") == "multiple_choice").OrderBy(_ => rng.Next()).ToList();
+            var tfRows = qRows.Where(r => r.S("type") == "true_false").OrderBy(_ => rng.Next()).ToList();
+            var esRows = qRows.Where(r => r.S("type") == "essay").OrderBy(_ => rng.Next()).Take(essayLimit).ToList();
+
+            // Gabungkan MC & TF sesuai kuota pg_count, lalu bagi ke Babak 1 (PG) & Babak 2 (PG/BS), Babak 3 (Esai)
+            var pgSelected = mcRows.Concat(tfRows).Take(pgLimit).ToList();
+            var mcSelected = pgSelected.Where(r => r.S("type") == "multiple_choice").ToList();
+            var tfSelected = pgSelected.Where(r => r.S("type") == "true_false").ToList();
+
+            var stage1Count = tfSelected.Count > 0 ? mcSelected.Count : (int)Math.Ceiling(mcSelected.Count / 2.0);
+
+            for (var i = 0; i < mcSelected.Count; i++)
+                ordered.Add((mcSelected[i], i < stage1Count ? 1 : 2));
+            foreach (var r in tfSelected)
+                ordered.Add((r, 2));
+            foreach (var r in esRows)
+                ordered.Add((r, 3));
+        }
 
         var sessionId = Guid.NewGuid().ToString("N");
         var activeQuestions = new Dictionary<long, ActiveQuizQuestion>();
@@ -120,7 +217,7 @@ public static class PlayEndpoints
         {
             var qId = r.L("id");
             var type = r.S("type");
-            var points = Math.Max(10, r.I("points"));
+            var points = pointsOverride ?? Math.Max(10, r.I("points"));
             var rawKey = r.S("answer_key");
             maxPossible += points;
 
@@ -176,6 +273,12 @@ public static class PlayEndpoints
             EssayMode = subject.S("essay_mode"),
             ChapterId = chapterId,
             ChapterTitle = chapter.S("title"),
+            LevelName = subject.S("level_name"),
+            TimeLimitSeconds = timeLimitSeconds,
+            ExpiresAtUtc = timeLimitSeconds > 0 ? now.AddSeconds(timeLimitSeconds) : null,
+            Difficulty = activeDifficulty,
+            DeductLifeOnWrong = deductLifeOnWrong,
+            PassingScorePercent = passingScorePercent,
             CreatedAtUtc = now,
             MaxPossibleScore = maxPossible,
             Questions = activeQuestions
@@ -200,6 +303,10 @@ public static class PlayEndpoints
                 chapterNumber = chapter.I("chapter_number"),
                 title = chapter.S("title")
             },
+            timeLimitSeconds,
+            difficulty = activeDifficulty,
+            deductLifeOnWrong,
+            questionCount = clientQuestions.Count,
             lives = lifeStatus,
             questions = clientQuestions
         });
@@ -232,7 +339,24 @@ public static class PlayEndpoints
                 return Results.BadRequest(new { error = "Soal ini sudah dijawab." });
 
             var currentLives = LifeService.Get(conn, userId, now);
-            if (currentLives.CurrentLives <= 0)
+            if (session.ExpiresAtUtc.HasValue && now > session.ExpiresAtUtc.Value.AddSeconds(2))
+            {
+                return Results.Ok(new
+                {
+                    questionId = q.QuestionId,
+                    timeExpired = true,
+                    isCorrect = false,
+                    matchType = "timeout",
+                    feedback = "Waktu pengerjaan habis! Sesi otomatis diselesaikan.",
+                    pointsEarned = 0,
+                    streak = 0,
+                    totalScore = session.TotalScore,
+                    lives = currentLives,
+                    outOfLives = false
+                });
+            }
+
+            if (session.DeductLifeOnWrong && currentLives.CurrentLives <= 0)
             {
                 return Results.Json(new
                 {
@@ -291,13 +415,14 @@ public static class PlayEndpoints
             q.PointsEarned = earned;
             session.TotalScore += earned;
 
-            LifeStatus updatedLives = isCorrect
+            LifeStatus updatedLives = (isCorrect || !session.DeductLifeOnWrong)
                 ? currentLives
                 : LifeService.LoseOne(conn, userId, now);
 
             return Results.Ok(new
             {
                 questionId = q.QuestionId,
+                timeExpired = false,
                 isCorrect,
                 matchType,
                 feedback,
@@ -305,7 +430,7 @@ public static class PlayEndpoints
                 streak = session.Streak,
                 totalScore = session.TotalScore,
                 lives = updatedLives,
-                outOfLives = updatedLives.CurrentLives <= 0
+                outOfLives = session.DeductLifeOnWrong && updatedLives.CurrentLives <= 0
             });
         }
     }
@@ -340,8 +465,20 @@ public static class PlayEndpoints
 
             var ratio = totalQuestions > 0 ? (double)correctTotal / totalQuestions : 0.0;
             accuracyPercent = Math.Round(ratio * 100.0, 1);
-            starsEarned = QuizEvaluatorService.CalculateStars(correctTotal, totalQuestions, ratio);
+            if (LevelRules.IsGeneralLevel(session.LevelName))
+            {
+                starsEarned = accuracyPercent >= 85.0 ? 3
+                    : (accuracyPercent >= 75.0 ? 2
+                    : (accuracyPercent >= session.PassingScorePercent ? 1 : 0));
+            }
+            else
+            {
+                starsEarned = QuizEvaluatorService.CalculateStars(correctTotal, totalQuestions, ratio);
+            }
         }
+
+        var elapsedSeconds = (int)Math.Max(0, Math.Round((now - session.CreatedAtUtc).TotalSeconds));
+        var timedOut = session.TimeLimitSeconds > 0 && elapsedSeconds >= session.TimeLimitSeconds;
 
         var nowStr = LifeService.Format(now);
         bool isNewBest;
@@ -476,6 +613,10 @@ public static class PlayEndpoints
             correctEssay,
             correctTotal,
             totalQuestions,
+            elapsedSeconds,
+            timeLimitSeconds = session.TimeLimitSeconds,
+            timedOut,
+            difficulty = session.Difficulty,
             isNewBest,
             lives,
             nextChapter

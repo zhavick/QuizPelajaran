@@ -534,8 +534,25 @@
   const SETTING_KEYS = [
     'app_name', 'school_name_default', 'max_lives', 'life_recovery_minutes',
     'default_pg_count', 'default_essay_count', 'default_pg_points', 'default_essay_points',
-    'allow_registration', 'maintenance_mode'
+    'allow_registration', 'maintenance_mode',
+    'umum_question_count', 'umum_time_limit_seconds', 'umum_difficulty',
+    'umum_allow_essay', 'umum_points_per_question', 'umum_shuffle_questions',
+    'umum_passing_score_percent', 'umum_deduct_life_on_wrong'
   ];
+
+  function updateUmumTimePreview() {
+    const el = $('cfg-umum_time_limit_seconds');
+    const out = $('cfg-umum-time-preview');
+    if (!el || !out) return;
+    const sec = Math.max(0, Number(el.value || 0));
+    if (sec === 0) {
+      out.textContent = '= Tanpa batas waktu';
+    } else {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      out.textContent = `= ${m} menit ${s} detik`;
+    }
+  }
 
   async function loadSettings() {
     try {
@@ -546,6 +563,7 @@
         const el = $(`cfg-${k}`);
         if (el && map[k] !== undefined) el.value = map[k];
       });
+      updateUmumTimePreview();
       $('cfg-pwd-status').innerHTML = data.hasCustomAdminPassword
         ? 'Status: <span class="pill pill-ok">Menggunakan Password Kustom (Terenkripsi PBKDF2 di DB)</span>'
         : 'Status: <span class="pill pill-warn">Masih Menggunakan Password Default (appsettings.json)</span>';
@@ -973,6 +991,9 @@
   });
 
   // Modul 3 Events
+  if ($('cfg-umum_time_limit_seconds')) {
+    $('cfg-umum_time_limit_seconds').addEventListener('input', updateUmumTimePreview);
+  }
   $('form-settings').addEventListener('submit', async (e) => {
     e.preventDefault();
     const settings = {};

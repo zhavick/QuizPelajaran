@@ -66,6 +66,7 @@ public static class Schema
             answer_key TEXT NOT NULL,
             sample_answer TEXT NULL,
             points INTEGER NOT NULL DEFAULT 100,
+            difficulty TEXT NOT NULL DEFAULT 'menengah' CHECK (difficulty IN ('dasar','menengah','sulit','professional')),
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
             FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
             FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE CASCADE
@@ -146,7 +147,18 @@ public static class Schema
         using var conn = db.Open();
         conn.Exec(Sql);
         MigrateUsersTableIfNeeded(conn);
+        MigrateQuestionsDifficultyColumnIfNeeded(conn);
         QuizApp.Api.Services.AppSettingsService.EnsureDefaults(conn);
+    }
+
+    private static void MigrateQuestionsDifficultyColumnIfNeeded(Microsoft.Data.Sqlite.SqliteConnection conn)
+    {
+        var cols = conn.Query("PRAGMA table_info(questions)");
+        var hasDiff = cols.Any(r => string.Equals(r.S("name"), "difficulty", StringComparison.OrdinalIgnoreCase));
+        if (!hasDiff)
+        {
+            conn.Exec("ALTER TABLE questions ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'menengah';");
+        }
     }
 
     /// <summary>

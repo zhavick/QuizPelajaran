@@ -88,9 +88,10 @@ Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
 
 > Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv), [seed_sd_tambahan.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_tambahan.csv) (**80 soal**), dan [seed_ilmu_umum.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_ilmu_umum.csv) (**1.200 soal Ilmu Umum — tepat 200 soal / 10 bab per kategori** untuk 6 kategori: *Pengetahuan Umum Nusantara & Dunia*, *Sains Populer & Antariksa*, *Sejarah & Geografi Dunia*, *Logika & Penalaran TPA*, *Literasi Digital & AI*, serta *Wawasan Kebangsaan TWK*). Seluruh **58 mata pelajaran/kategori** juga telah dilengkapi **contoh soal bergambar** (`42 gambar .jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1.
 
-### Mode Akses Awal, Dashboard Ilmu Umum & Kenaikan Jenjang Otomatis
+### Mode Akses Awal, Dashboard Ilmu Umum (Profesional 30 PG / 5 Menit) & Kenaikan Jenjang Otomatis
 * **2 Pilihan Awal**: Pengguna memilih antara **1. Akses Ilmu Umum** (`UMUM`) atau **2. Pelajaran Sekolah Berdasarkan Kelas** (`SD` 1–6, `SMP` 7–9, `SMA` 10–12).
-* **Dashboard Ilmu Umum**: Akun `UMUM` langsung masuk tanpa form sekolah/wali kelas ke halaman khusus berisi **Informasi Aturan Bermain**, **Statistik Nilai Pribadi**, dan **List Kategori Ilmu Umum**.
+* **Dashboard Ilmu Umum Profesional**: Akun `UMUM` langsung masuk tanpa form sekolah/wali kelas ke halaman khusus berisi **Informasi Aturan & Kebijakan**, **Statistik Nilai Pribadi**, dan **List Kategori Ilmu Umum** (**1.200 soal 100% Pilihan Ganda profesional/dewasa tanpa esai** — 200 soal per kategori).
+* **Sesi 30 Soal PG + Timer 5 Menit & Kebijakan Admin**: Setiap sesi Ilmu Umum menyajikan default **30 soal Pilihan Ganda profesional** dengan **batas waktu 5 menit (`300 detik`)** ber-timer countdown real-time (otomatis selesai saat waktu habis & divalidasi server). Seluruh kebijakan (jumlah soal, batas waktu, tingkat kesulitan, mode esai, poin, batas lulus %, pengacakan, dan pengurangan nyawa) dapat diatur langsung di **Panel Admin → 3. Konfigurasi Aplikasi**.
 * **Laporan Kelulusan & Kenaikan Jenjang Otomatis**: Siswa kelas tertentu dapat melaporkan kelulusan/kenaikan kelas (`POST /quiz/api/profile/graduate`) agar otomatis naik tingkat (`SD 1→6 → SMP 7→9 → SMA 10→12 → UMUM`) dengan riwayat tersimpan di tabel `user_graduations` tanpa menghapus skor lama.
 
 ---
