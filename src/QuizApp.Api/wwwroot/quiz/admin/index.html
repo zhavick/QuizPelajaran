@@ -393,11 +393,6 @@
               </div>
               <div class="inline-2">
                 <div>
-                  <label>Batas Waktu Kuis (Detik — 300 = 5 Menit, 0 = Tanpa Batas)</label>
-                  <input type="number" id="cfg-umum_time_limit_seconds" min="0" max="7200" required>
-                  <small id="cfg-umum-time-preview" class="muted">= 5 menit 0 detik</small>
-                </div>
-                <div>
                   <label>Tingkat Kesulitan Soal Ilmu Umum</label>
                   <select id="cfg-umum_difficulty">
                     <option value="professional">Profesional / Dewasa (Sangat Sulit &amp; Analitis)</option>
@@ -406,7 +401,34 @@
                     <option value="semua">Semua Tingkat Kesulitan</option>
                   </select>
                 </div>
+                <div>
+                  <label>Poin per Soal Benar Ilmu Umum</label>
+                  <input type="number" id="cfg-umum_points_per_question" min="10" max="1000" required>
+                </div>
               </div>
+
+              <div style="margin:10px 0 12px;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
+                <div style="font-weight:700;font-size:13.5px;color:#0f172a;margin-bottom:4px;">Batas Waktu per Jenjang Jumlah Pertanyaan (30 / 50 / 70 Soal)</div>
+                <p class="muted" style="font-size:12px;margin:0 0 10px;">Atur durasi waktu pengerjaan dalam satuan detik untuk masing-masing jenjang soal (300 detik = 5 menit, 0 = tanpa batas waktu).</p>
+                <div class="inline-3">
+                  <div>
+                    <label>Jenjang 30 Soal — 1x Bintang (Detik)</label>
+                    <input type="number" id="cfg-umum_time_limit_seconds" min="0" max="7200" required>
+                    <small id="cfg-umum-time-preview" class="muted">= 5 menit 0 detik</small>
+                  </div>
+                  <div>
+                    <label>Jenjang 50 Soal — 2x Bintang (Detik)</label>
+                    <input type="number" id="cfg-umum_time_limit_50_seconds" min="0" max="7200" required>
+                    <small id="cfg-umum-time-50-preview" class="muted">= 8 menit 0 detik</small>
+                  </div>
+                  <div>
+                    <label>Jenjang 70 Soal — 3x Bintang (Detik)</label>
+                    <input type="number" id="cfg-umum_time_limit_70_seconds" min="0" max="7200" required>
+                    <small id="cfg-umum-time-70-preview" class="muted">= 12 menit 0 detik</small>
+                  </div>
+                </div>
+              </div>
+
               <div class="inline-2">
                 <div>
                   <label>Ambang Naik ke Advance Pro (% dari Total Soal)</label>
@@ -426,15 +448,11 @@
                   </select>
                 </div>
                 <div>
-                  <label>Poin per Soal Benar Ilmu Umum</label>
-                  <input type="number" id="cfg-umum_points_per_question" min="10" max="1000" required>
-                </div>
-              </div>
-              <div class="inline-2">
-                <div>
                   <label>Batas Minimal Lulus / 1 Bintang (%)</label>
                   <input type="number" id="cfg-umum_passing_score_percent" min="10" max="95" required>
                 </div>
+              </div>
+              <div class="inline-2">
                 <div>
                   <label>Acak Urutan Soal Setiap Sesi</label>
                   <select id="cfg-umum_shuffle_questions">
@@ -442,8 +460,6 @@
                     <option value="false">Tidak — Urutan Tetap</option>
                   </select>
                 </div>
-              </div>
-              <div class="inline-2">
                 <div>
                   <label>Kurangi Nyawa saat Salah di Ilmu Umum</label>
                   <select id="cfg-umum_deduct_life_on_wrong">
@@ -451,7 +467,6 @@
                     <option value="false">Tidak — Mode Ujian Berwaktu Murni</option>
                   </select>
                 </div>
-                <div></div>
               </div>
 
               <button type="submit" class="btn btn-primary">Simpan Konfigurasi &amp; Kebijakan</button>

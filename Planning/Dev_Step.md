@@ -139,7 +139,7 @@
    * `api.js`: Pembungkus `XMLHttpRequest` berbasis callback ES5 + manajemen token & cache sesi di `localStorage`.
    * `auth.js`: Form Daftar & Login wajib, Form Profil Sekolah, serta listener `onchange`/`onblur` untuk **auto-sync Jenjang ↔ Kelas** secara instan (`1–6 -> SD`, `7–9 -> SMP`, `10–12 -> SMA`) beserta banner notifikasi ramah anak.
    * `menu.js`: Tampilan pilih Mapel (sudah terfilter jenjang), pilih Semester `1`/`2`, daftar Bab terpisah (`Awal–Tengah Semester` vs `Tengah–Akhir Semester`) lengkap dengan **lencana Bintang & Skor**, serta widget **5 Nyawa Global + timer top-up 5 jam**.
-   * `game.js`: Render soal teks & soal tebak gambar, pengisian posisi opsi teracak, efek **berkedip warna hijau** via `setInterval` ES5 saat jawaban benar, penandaan salah **tanpa membocorkan kunci** saat salah, input esai di posisi atas layar (beserta petunjuk khusus tanpa notasi untuk Matematika), dan layar hasil akhir (**Bintang & Skor**).
+   * `game.js`: Render soal teks & soal tebak gambar, pengisian posisi opsi teracak, efek **berkedip warna hijau** via `setInterval` ES5 saat jawaban benar diikuti **pindah otomatis langsung ke soal berikutnya** tanpa tombol next (~750 ms), penandaan salah **tanpa membocorkan kunci** dengan **tombol `Soal Berikutnya` khusus untuk jawaban salah**, input esai di posisi atas layar (beserta petunjuk khusus tanpa notasi untuk Matematika), dan layar hasil akhir (**Bintang & Skor**).
    * `hall-of-fame.js`: Halaman Hall of Fame dengan podium Top 3, daftar peringkat berdasarkan **Bintang terbanyak & Skor**, serta filter per jenjang/semua.
 3. **Aset Ringan Ramah iOS 5:**
    * Sediakan ikon/maskot `.png` terkompresi dan efek suara `.mp3` ringan dengan aktivasi pada sentuhan pertama.
@@ -147,7 +147,7 @@
 ### Checklist Selesai Fase 5
 - [x] Zero syntax error di JavaScript engine ES5 (tidak ada `let`, `const`, `=>`, `fetch`, `Promise`, `flex`, `grid`).
 - [x] Tampilan penuh warna di semua elemen, tema otomatis berubah sesuai jenjang (`SD`/`SMP`/`SMA`), dan layout rapi di `1024×768` (iPad 1) maupun `375×667` (Mobile).
-- [x] Klik jawaban PG benar berkedip hijau; klik jawaban salah tidak menampilkan jawaban benar.
+- [x] Klik jawaban benar berkedip hijau lalu langsung otomatis pindah ke soal berikutnya tanpa tombol next; klik jawaban salah tidak menampilkan jawaban benar dan memunculkan tombol `Soal Berikutnya`.
 
 ---
 
@@ -180,7 +180,7 @@
    * **Alur Onboarding:** Daftar wajib (no telp, email, password, dropdown jenjang) $\rightarrow$ isi sekolah, kelas, wali kelas $\rightarrow$ uji kasus pilih `SMP` lalu isi kelas `1` (harus otomatis kembali ke `SD`).
    * **Isolasi Kurikulum:** Login akun `SD` dan verifikasi mapel `Kimia` (SMA) tidak muncul di daftar maupun API; verifikasi soal `mid_late` tidak muncul di kuis `early_mid`.
    * **Mekanik Nyawa 5 Jam:** Habiskan nyawa, uji pemulihan di `< 5 jam` (proporsional 1 nyawa/jam) dan `>= 5 jam` (full 5 nyawa).
-   * **Gameplay & Penilaian:** Verifikasi opsi PG teracak di tiap sesi, kedip hijau saat benar, tidak ada bocoran kunci saat salah, esai Matematika menerima `1/2`, `0,5`, `25 cm2`, hasil akhir menampilkan bintang + skor, dan Hall of Fame terurut sesuai bintang & skor.
+   * **Gameplay & Penilaian:** Verifikasi opsi PG teracak di tiap sesi, kedip hijau dan pindah otomatis ke soal berikutnya saat benar, tidak ada bocoran kunci serta muncul tombol `Soal Berikutnya` khusus saat salah, esai Matematika menerima `1/2`, `0,5`, `25 cm2`, hasil akhir menampilkan bintang + skor, dan Hall of Fame terurut sesuai bintang & skor.
    * **Import & Kompatibilitas Browser:** Uji import `.csv` (delimiter `,` dan `;`), `.xlsx`, dan `.zip`; uji tampilan Game Client di simulator/perangkat Safari iOS 5.1.1 (1024×768) serta viewport mobile responsive (`375px`).
 2. **Build & Deployment Server (Linux ARM64 + Nginx):**
    * Publish aplikasi .NET untuk target `linux-arm64`.
@@ -267,4 +267,4 @@
 ### Checklist Selesai Fase 10
 - [x] 10 tabel SQLite + migrasi aman tabel `users` lama lolos di `Phase1DatabaseTests`.
 - [x] Audit ES5 & CSS klasik iPad 1 tetap 100% hijau di `Phase5LegacyClientAuditTests`.
-- [x] Alur Ilmu Umum & promosi kelulusan `SD Kelas 6 -> SMP Kelas 7` teruji E2E di `Phase7EndToEndHttpTests` (**59/59 Passed**).
+- [x] Alur Ilmu Umum & promosi kelulusan `SD Kelas 6 -> SMP Kelas 7` teruji E2E di `Phase7EndToEndHttpTests` (**60/60 Passed**).

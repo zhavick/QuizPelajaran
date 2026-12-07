@@ -382,7 +382,10 @@ public static class AuthEndpoints
 
         var umumQuestionCount = ProTierService.NormalizeQuestionCount(null, AppSettingsService.GetInt(db, "umum_question_count", 30));
         var umumShowTopics = AppSettingsService.GetBool(db, "umum_show_topics", false);
-        var umumTimeLimitSeconds = Math.Clamp(AppSettingsService.GetInt(db, "umum_time_limit_seconds", 300), 0, 7200);
+        var timeLimit30 = ProTierService.GetTimeLimitSeconds(db, 30);
+        var timeLimit50 = ProTierService.GetTimeLimitSeconds(db, 50);
+        var timeLimit70 = ProTierService.GetTimeLimitSeconds(db, 70);
+        var umumTimeLimitSeconds = ProTierService.GetTimeLimitSeconds(db, umumQuestionCount);
         var umumDifficulty = AppSettingsService.GetString(db, "umum_difficulty", "professional").Trim().ToLowerInvariant();
         var umumAllowEssay = AppSettingsService.GetBool(db, "umum_allow_essay", false);
         var umumPoints = Math.Clamp(AppSettingsService.GetInt(db, "umum_points_per_question", 100), 10, 1000);
@@ -399,9 +402,10 @@ public static class AuthEndpoints
             _ => "Semua Tingkat Kesulitan"
         };
 
-        var timeLabel = umumTimeLimitSeconds > 0
-            ? $"{umumTimeLimitSeconds / 60} menit" + (umumTimeLimitSeconds % 60 > 0 ? $" {umumTimeLimitSeconds % 60} detik" : "")
-            : "Tanpa Batas Waktu";
+        var timeLabel30 = ProTierService.FormatTimeLabel(timeLimit30);
+        var timeLabel50 = ProTierService.FormatTimeLabel(timeLimit50);
+        var timeLabel70 = ProTierService.FormatTimeLabel(timeLimit70);
+        var timeLabel = ProTierService.FormatTimeLabel(umumTimeLimitSeconds);
 
         var questionModeLabel = umumAllowEssay
             ? "Pilihan Ganda & Esai"
@@ -424,14 +428,20 @@ public static class AuthEndpoints
                 questionChoices = ProTierService.AllowedQuestionCounts,
                 starMultipliers = new[]
                 {
-                    new { count = 30, multiplier = 1, maxStars = 3, label = "30 Soal (1x Bintang, maks 3 ★)" },
-                    new { count = 50, multiplier = 2, maxStars = 6, label = "50 Soal (2x Bintang, maks 6 ★)" },
-                    new { count = 70, multiplier = 3, maxStars = 9, label = "70 Soal (3x Bintang, maks 9 ★)" }
+                    new { count = 30, multiplier = 1, maxStars = 3, timeLimitSeconds = timeLimit30, timeLabel = timeLabel30, label = $"30 Soal ({timeLabel30}, 1x Bintang, maks 3 ★)" },
+                    new { count = 50, multiplier = 2, maxStars = 6, timeLimitSeconds = timeLimit50, timeLabel = timeLabel50, label = $"50 Soal ({timeLabel50}, 2x Bintang, maks 6 ★)" },
+                    new { count = 70, multiplier = 3, maxStars = 9, timeLimitSeconds = timeLimit70, timeLabel = timeLabel70, label = $"70 Soal ({timeLabel70}, 3x Bintang, maks 9 ★)" }
                 },
                 showTopics = umumShowTopics,
                 topicModeLabel,
                 timeLimitSeconds = umumTimeLimitSeconds,
                 timeLabel,
+                timeLimit30Seconds = timeLimit30,
+                timeLabel30,
+                timeLimit50Seconds = timeLimit50,
+                timeLabel50,
+                timeLimit70Seconds = timeLimit70,
+                timeLabel70,
                 difficulty = umumDifficulty,
                 difficultyLabel = diffLabel,
                 allowEssay = umumAllowEssay,
@@ -451,9 +461,9 @@ public static class AuthEndpoints
             items = new[]
             {
                 $"Mode Topik Saat Ini: {topicModeLabel} — {questionModeLabel} ({umumPoints} poin/soal benar).",
-                $"Pilihan Jumlah Soal & Percepatan Bintang: pilih 30 Soal (1x Bintang, maks 3★), 50 Soal (2x Bintang, maks 6★), atau 70 Soal (3x Bintang, maks 9★) — semakin besar jumlah soal, semakin cepat mengumpulkan bintang!",
+                $"Pilihan Jumlah Soal, Batas Waktu & Percepatan Bintang: 30 Soal ({timeLabel30}, 1x Bintang maks 3★), 50 Soal ({timeLabel50}, 2x Bintang maks 6★), atau 70 Soal ({timeLabel70}, 3x Bintang maks 9★) — semakin besar jumlah soal, semakin cepat mengumpulkan bintang!",
                 $"Sistem Kenaikan Tingkat Otomatis (tidak dapat dipilih manual): mulai dari Beginner Pro -> naik otomatis ke Advance Pro ({advancePct}%) -> naik otomatis ke Expert Pro ({expertPct}% dari total seluruh pertanyaan Ilmu Umum).",
-                $"Tingkat Kesulitan & Batas Waktu: {diffLabel} | Batas waktu {timeLabel} per sesi (otomatis selesai saat waktu habis).",
+                $"Tingkat Kesulitan & Batas Waktu: {diffLabel} | 30 Soal: {timeLabel30} • 50 Soal: {timeLabel50} • 70 Soal: {timeLabel70} (otomatis selesai saat waktu habis).",
                 umumDeductLife
                     ? $"Nyawa Global: {maxLives} nyawa tersedia (salah menjawab mengurangi 1 nyawa, pulih +1 nyawa tiap {recoveryMinutes} menit). Jawaban salah tidak membocorkan kunci benar."
                     : "Mode Ujian Berwaktu Aktif: jawaban salah tidak mengurangi nyawa, fokus pada akurasi & kecepatan waktu."

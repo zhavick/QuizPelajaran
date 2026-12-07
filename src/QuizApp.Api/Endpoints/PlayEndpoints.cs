@@ -135,7 +135,7 @@ public static class PlayEndpoints
             requestedCount = umumCount;
             starMultiplier = ProTierService.GetStarMultiplier(umumCount);
 
-            timeLimitSeconds = Math.Clamp(AppSettingsService.GetInt(db, "umum_time_limit_seconds", 300), 0, 7200);
+            timeLimitSeconds = ProTierService.GetTimeLimitSeconds(db, umumCount);
             activeDifficulty = AppSettingsService.GetString(db, "umum_difficulty", "professional").Trim().ToLowerInvariant();
             var allowEssay = AppSettingsService.GetBool(db, "umum_allow_essay", false);
             pointsOverride = Math.Clamp(AppSettingsService.GetInt(db, "umum_points_per_question", 100), 10, 1000);

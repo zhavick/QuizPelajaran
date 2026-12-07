@@ -50,6 +50,32 @@ public static class ProTierService
         _ => 1
     };
 
+    /// <summary>
+    /// Mengambil batas waktu pengerjaan (detik) sesuai jenjang jumlah pertanyaan:
+    /// 30 soal -> umum_time_limit_seconds (default 300 dtk / 5 menit),
+    /// 50 soal -> umum_time_limit_50_seconds (default 480 dtk / 8 menit),
+    /// 70 soal -> umum_time_limit_70_seconds (default 720 dtk / 12 menit).
+    /// </summary>
+    public static int GetTimeLimitSeconds(Db db, int requestedQuestionCount)
+    {
+        var (key, fallback) = requestedQuestionCount switch
+        {
+            >= 70 => ("umum_time_limit_70_seconds", 720),
+            >= 50 => ("umum_time_limit_50_seconds", 480),
+            _ => ("umum_time_limit_seconds", 300)
+        };
+        return Math.Clamp(AppSettingsService.GetInt(db, key, fallback), 0, 7200);
+    }
+
+    public static string FormatTimeLabel(int seconds)
+    {
+        if (seconds <= 0) return "Tanpa Batas Waktu";
+        var m = seconds / 60;
+        var s = seconds % 60;
+        if (m <= 0) return $"{s} detik";
+        return s > 0 ? $"{m} menit {s} detik" : $"{m} menit";
+    }
+
     public static int TierRank(string? tier) => (tier ?? "").Trim() switch
     {
         TierExpert => 3,
