@@ -11,21 +11,21 @@
 ## Aturan Teknis Lintas Fase (Wajib Dipatuhi)
 
 1. **Zero Regression untuk Mode Belajar Siswa (`/quiz/`):**
-   * Seluruh alur siswa (`SD` / `SMP` / `SMA`), 5 Nyawa Global, Semester 1/2, Ujian Akhir, Lapor Kelulusan, dan Hall of Fame **tidak boleh rusak atau terganggu**.
+   * Seluruh alur siswa (`SD` / `SMP` / `SMA`), 5 Nyawa Global, Semester 1/2, Ujian Akhir, Lapor Kelulusan, dan **Hall of Fame Sekolah** (`/quiz/api/hall-of-fame`) **tidak boleh rusak atau bercampur dengan Duel Otak**.
    * Audit `Phase5LegacyClientAuditTests` (100% ES5 murni & CSS2.1 pada `/quiz/`) wajib tetap lulus 100%.
 2. **Isolasi Ketat Mode & *Auth-First*:**
    * Seluruh API `/quiz/api/duel/*`, `/quiz/api/social/*`, dan `/quiz/hubs/duel` **wajib terautentikasi** (Bearer Token).
    * Akun `SD`/`SMP`/`SMA` ditolak (`403 Forbidden`) selama kebijakan Admin `duel_allow_students = false` (default).
 3. **Otoritas Server (*Server-Authoritative*):**
-   * Daftar kategori ronde, soal 6 ronde, kunci jawaban, durasi jawab (`elapsed_ms`), kuota kartu Mode Taktis (`50:50`, `2× Poin`, `+10 Detik`, `Statistik`), dan perhitungan Elo **seluruhnya diproses & divalidasi di server**.
-4. **Persistensi Penuh di PostgreSQL 16:**
-   * Seluruh state pertandingan duel disimpan persisten di PostgreSQL (bukan in-memory saja), sehingga aman saat restart kontainer maupun perpindahan koneksi real-time ↔ turn-based.
+   * Daftar kategori ronde, soal 6 ronde, urutan opsi teracak, kunci jawaban, timer soal (`opened_at`/`deadline_at`), kuota kartu Mode Taktis, perhitungan skor + Elo + XP, dan Hall of Fame Duel **seluruhnya diproses & divalidasi di server**.
+4. **Persistensi & Relasi Aman di PostgreSQL 16:**
+   * Seluruh state pertandingan & timer per soal tersimpan persisten di PostgreSQL (termasuk `player_slot` + `user_id NULL` untuk Bot agar tidak pernah melanggar `FOREIGN KEY`).
 
 ---
 
-## Fase G1 — Fondasi Skema PostgreSQL, Fakta Ajaib & Pengaturan Gamifikasi
+## Fase G1 — Fondasi Skema PostgreSQL (8 Tabel Baru), Fakta Ajaib & Konfigurasi Duel
 
-**Tujuan:** Menyiapkan seluruh struktur tabel gamifikasi di PostgreSQL 16 (dan fallback SQLite), migrasi kolom `users` & `questions`, pengaturan Admin default, serta dukungan kolom `fun_fact` di Import/Export.
+**Tujuan:** Menyiapkan seluruh skema PostgreSQL 16 (dan fallback SQLite), migrasi kolom `users` & `questions`, pengaturan Admin default, serta dukungan kolom `fun_fact` di Bank Soal & Import/Export.
 
 ### Target File
 * `src/QuizApp.Api/Data/Schema.cs`
@@ -37,122 +37,134 @@
 1. **Migrasi Kolom Tabel Eksisting (`Schema.cs`):**
    * Tambahkan kolom idempoten pada `users`:
      * `avatar_id TEXT NOT NULL DEFAULT 'av_01'`
-     * `friend_code TEXT UNIQUE NULL` (auto-generate kode 8 karakter alfanumerik saat registrasi / backfill untuk user lama)
+     * `avatar_config_json TEXT NULL` (konfigurasi Modular SVG Avatar Builder)
+     * `friend_code TEXT UNIQUE NULL` (auto-generate kode 8 karakter alfanumerik saat registrasi + backfill user lama)
      * `duel_rating INTEGER NOT NULL DEFAULT 1000`
+     * `peak_duel_rating INTEGER NOT NULL DEFAULT 1000`
+     * `duel_xp INTEGER NOT NULL DEFAULT 0`
+     * `duel_level INTEGER NOT NULL DEFAULT 1`
      * `duel_wins INTEGER NOT NULL DEFAULT 0`
      * `duel_losses INTEGER NOT NULL DEFAULT 0`
      * `duel_draws INTEGER NOT NULL DEFAULT 0`
+     * `duel_classic_wins INTEGER NOT NULL DEFAULT 0`
+     * `duel_tactical_wins INTEGER NOT NULL DEFAULT 0`
      * `duel_streak INTEGER NOT NULL DEFAULT 0`
      * `duel_best_streak INTEGER NOT NULL DEFAULT 0`
+     * `duel_perfect_rounds INTEGER NOT NULL DEFAULT 0`
    * Tambahkan kolom idempoten pada `questions`:
      * `fun_fact TEXT NULL`
      * `times_answered BIGINT NOT NULL DEFAULT 0`
      * `times_correct BIGINT NOT NULL DEFAULT 0`
-2. **Pembuatan 5 Tabel Gamifikasi Baru (`PostgresSql` & `Sql` di `Schema.cs`):**
+     * `option_stats_json TEXT NULL` (array hitungan pilihan per indeks opsi asli `[c0, c1, c2, c3]`)
+2. **Pembuatan 8 Tabel Gamifikasi Baru (`PostgresSql` & `Sql` di `Schema.cs`):**
    * `friendships` (`id`, `requester_id`, `addressee_id`, `status` [`pending`|`accepted`|`blocked`], `created_at`, `updated_at`, `UNIQUE(requester_id, addressee_id)`).
-   * `duel_matches` (`id`, `mode` [`classic`|`tactical`], `match_type` [`realtime`|`turn_based`|`bot`], `education_level`, `player1_id`, `player2_id` [nullable jika bot], `bot_profile_json`, `status` [`waiting_accept`|`in_progress`|`finished`|`declined`|`expired`], `total_rounds`, `questions_per_round`, `seconds_per_question`, `current_round`, `current_turn_user_id`, `p1_score`, `p2_score`, `p1_total_ms`, `p2_total_ms`, `p1_powerups_json`, `p2_powerups_json`, `winner_id`, `p1_rating_delta`, `p2_rating_delta`, `expires_at`, `created_at`, `finished_at`).
-   * `duel_rounds` (`id`, `match_id`, `round_number`, `chooser_user_id`, `offered_subject_ids_json`, `chosen_subject_id`, `question_ids_json`, `p1_completed`, `p2_completed`, `started_at`, `completed_at`, `UNIQUE(match_id, round_number)`).
-   * `duel_answers` (`id`, `match_id`, `round_number`, `user_id` [0 untuk bot], `question_id`, `selected_option`, `is_correct`, `points_awarded`, `elapsed_ms`, `powerup_used`, `answered_at`, `UNIQUE(match_id, round_number, user_id, question_id)`).
+   * `duel_matches` (`id`, `mode` [`classic`|`tactical`], `match_type` [`realtime`|`turn_based`|`bot`], `is_ranked` [`0`|`1`], `education_level`, `player1_id`, `player2_id` [NULL bila Bot], `bot_profile_json`, `status` [`waiting_accept`|`in_progress`|`finished`|`declined`|`expired`], `total_rounds`, `questions_per_round`, `seconds_per_question`, `current_round`, `current_turn_slot`, `p1_score`, `p2_score`, `p1_correct`, `p2_correct`, `p1_total_ms`, `p2_total_ms`, `p1_powerups_json`, `p2_powerups_json`, `winner_slot` [`0`|`1`|`2`], `winner_id` [NULL bila seri/bot], `p1_rating_delta`, `p2_rating_delta`, `expires_at`, `created_at`, `finished_at`).
+   * `duel_rounds` (`id`, `match_id`, `round_number`, `chooser_slot`, `offered_subject_ids_json`, `chosen_subject_id`, `question_ids_json`, `p1_completed`, `p2_completed`, `p1_perfect`, `p2_perfect`, `started_at`, `completed_at`, `UNIQUE(match_id, round_number)`).
+   * `duel_question_states` (`id`, `match_id`, `round_number`, `player_slot` [`1`|`2`], `question_id`, `shuffled_options_json`, `option_map_json`, `opened_at`, `deadline_at`, `active_powerups_json`, `eliminated_options_json`, `UNIQUE(match_id, round_number, player_slot, question_id)`).
+   * `duel_answers` (`id`, `match_id`, `round_number`, `player_slot` [`1`|`2`], `user_id` [NULL bila Bot, `REFERENCES users(id)`], `question_id`, `selected_option_index`, `original_option_index`, `is_correct`, `base_points`, `speed_bonus`, `points_awarded`, `elapsed_ms`, `powerup_used`, `answered_at`, `UNIQUE(match_id, round_number, player_slot, question_id)`).
    * `duel_matchmaking_queue` (`id`, `user_id` UNIQUE, `education_level`, `mode`, `rating`, `enqueued_at`).
-   * Buat indeks penting: `ix_duel_matches_p1`, `ix_duel_matches_p2`, `ix_duel_matches_status`, `ix_duel_answers_match`, `ix_friendships_users`, `ix_users_duel_rating`.
+   * `duel_hall_of_fame_seasons` (`id`, `season_key` [mis. `2026-12` atau `2026-W49`], `period_type` [`weekly`|`monthly`], `category` [`elo`|`classic`|`tactical`|`streak`], `rank_pos`, `user_id`, `player_name`, `avatar_id`, `avatar_config_json`, `pro_tier`, `division`, `metric_value`, `wins`, `losses`, `draws`, `archived_at`, `UNIQUE(season_key, period_type, category, rank_pos)`).
+   * `user_achievements` (`id`, `user_id`, `achievement_code`, `unlocked_at`, `UNIQUE(user_id, achievement_code)`).
+   * Buat indeks penting: `ix_duel_matches_p1`, `ix_duel_matches_p2`, `ix_duel_matches_status`, `ix_duel_matches_finished_at`, `ix_duel_answers_match`, `ix_duel_qstate_match`, `ix_friendships_users`, `ix_users_duel_rating`, `ix_duel_hof_season`.
 3. **Konfigurasi Kebijakan Duel Default (`AppSettingsService.cs`):**
-   * Tambahkan key default: `duel_enabled` (`true`), `duel_allow_students` (`false`), `duel_tactical_enabled` (`true`), `duel_rounds_count` (`6`), `duel_questions_per_round` (`3`), `duel_seconds_per_question` (`20`), `duel_bot_fallback` (`true`), `duel_bot_wait_seconds` (`12`), `duel_turn_timeout_hours` (`48`), `duel_max_active_matches` (`5`), `show_fun_fact_students` (`false`).
+   * Tambahkan key default: `duel_enabled` (`true`), `duel_allow_students` (`false`), `duel_tactical_enabled` (`true`), `duel_rounds_count` (`6`), `duel_questions_per_round` (`3`), `duel_seconds_per_question` (`20`), `duel_bot_fallback` (`true`), `duel_bot_wait_seconds` (`12`), `duel_turn_timeout_hours` (`48`), `duel_max_active_matches` (`5`), `duel_friendly_ranked_daily_cap` (`3`), `duel_bot_elo_cap` (`1200`), `show_fun_fact_students` (`false`).
 4. **Dukungan `fun_fact` pada Bank Soal & Import/Export:**
    * Tambahkan field opsional `FunFact` pada `QuestionUpsertRequest`, CRUD Bank Soal, dan kolom opsional `fakta_ajaib` pada template/impor/ekspor CSV & Excel.
 
 ### Checklist Selesai Fase G1
-- [ ] `Schema.Ensure` sukses idempoten membuat 15 tabel (10 lama + 5 baru) di **PostgreSQL 16** dan **SQLite**.
+- [ ] `Schema.Ensure` sukses idempoten membuat 18 tabel (10 lama + 8 baru) di **PostgreSQL 16** dan **SQLite**.
+- [ ] Foreign key `duel_answers.user_id` mendukung `NULL` (Bot) tanpa error `23503`.
 - [ ] Seluruh 62 pengujian eksisting (`Phase1`–`Phase8`) tetap lulus tanpa regresi.
-- [ ] Impor & edit soal dengan kolom `fun_fact` tersimpan dan terbaca kembali dengan akurat.
 
 ---
 
-## Fase G2 — Sistem Avatar Preset, Pertemanan & Guard Isolasi Mode
+## Fase G2 — Modul Pembentukan Avatar (*Modular SVG Builder*), Pertemanan & Guard Isolasi
 
-**Tujuan:** Membangun identitas sosial pengguna (Avatar Preset + `friend_code` + Daftar Teman) serta middleware/helper proteksi ketat agar hanya pengguna terdaftar yang berhak yang dapat mengakses arena Duel.
+**Tujuan:** Membangun **Modul Pembentukan Avatar** modular (6 layer SVG + Preset Cepat + Bingkai Unlockable), manajemen pertemanan (`friend_code`, rekor *Head-to-Head*), serta guard isolasi ketat mode siswa.
 
 ### Target File
-* `src/QuizApp.Api/Services/AvatarCatalog.cs` *(baru)*
+* `src/QuizApp.Api/Services/AvatarBuilderService.cs` *(baru — katalog layer, preset, validasi unlockable)*
 * `src/QuizApp.Api/Services/SocialService.cs` *(baru)*
 * `src/QuizApp.Api/Endpoints/SocialEndpoints.cs` *(baru)*
 * `src/QuizApp.Api/Models/SocialModels.cs` *(baru)*
 * `src/QuizApp.Api/Services/AuthContext.cs` & `src/QuizApp.Api/Endpoints/AuthEndpoints.cs`
-* `src/QuizApp.Api/wwwroot/duel/img/avatars/` *(16–24 aset avatar ringan)*
 
 ### Langkah Pengerjaan
-1. **Katalog Avatar Preset (`AvatarCatalog.cs`):**
-   * Definisikan 16–24 avatar ilustrasi ringan (`av_01` s.d. `av_24`, nama, warna latar, kategori tema: *Ilmuwan, Astronot, Detektif, Penjelajah, Musisi, Koki, Dokter, Robot*, dll.).
-   * Simpan aset ringan (< 25 KB per gambar) di `wwwroot/duel/img/avatars/`.
+1. **Modul Pembentukan Avatar (`AvatarBuilderService.cs`):**
+   * Definisikan katalog item 6 layer modular:
+     * `skin` (8 warna kulit & bentuk wajah)
+     * `hair` (14 gaya rambut/hijab/topi) + `hairColor` (10 warna)
+     * `eyes` (8 gaya mata & alis)
+     * `mouth` (8 ekspresi mulut)
+     * `accessory` (none, kacamata, kacamata hitam, headphone, pita, kumis, mahkota *[unlockable]*, kacamata futuristik *[unlockable]*)
+     * `outfit` & `bgColor` (10 pilihan) + `frame` (default, bronze, silver, gold, diamond, grandmaster — *unlockable* dari Divisi Elo, Win Streak, Pro Tier, atau Hall of Fame).
+   * Sediakan 12 **Preset Cepat** dan validator server `ValidateAndNormalize(configJson, unlockedItems)` agar user tidak bisa memasang item/bingkai terkunci secara ilegal.
 2. **Pembaruan Profil Pengguna (`AuthContext.cs` & `AuthEndpoints.cs`):**
-   * Auto-generate `friend_code` unik (format mis. `QP-7X9K2M`) saat registrasi & backfill otomatis untuk akun yang sudah ada.
-   * Sertakan `avatarId`, `friendCode`, `duelRating`, `duelWins`, `duelLosses`, `duelDraws`, dan `duelStreak` di `StudentProfileDto` (tetap backward-compatible dengan klien `/quiz/`).
+   * Auto-generate `friend_code` unik (`QP-XXXXXXXX`) saat registrasi + backfill akun eksisting.
+   * Sertakan ringkasan avatar & statistik duel (`avatarId`, `avatarConfig`, `friendCode`, `duelRating`, `duelDivision`, `duelXp`, `duelLevel`, `duelWins`, `duelLosses`, `duelDraws`, `duelStreak`) di `StudentProfileDto` (tetap backward-compatible dengan `/quiz/`).
 3. **Guard Isolasi Mode (`AuthHelper.RequireDuelEligible`):**
-   * Periksa token login valid → cek `duel_enabled == true` → cek `education_level == "UMUM"` (atau `duel_allow_students == true`). Jika tidak memenuhi, kembalikan `403 Forbidden` dengan kode `DUEL_NOT_ALLOWED`.
-4. **Endpoint Sosial (`SocialEndpoints.cs`):**
-   * `GET /quiz/api/social/avatars` — daftar avatar preset & status aktif user.
-   * `PUT /quiz/api/social/avatar` — ganti `avatar_id` (validasi terhadap `AvatarCatalog`).
-   * `GET /quiz/api/social/friends` — daftar teman aktif, permintaan masuk (`incoming`), dan permintaan terkirim (`outgoing`).
-   * `GET /quiz/api/social/users/search?q=...` — cari pengguna `UMUM` berdasarkan `friend_code`, nama, atau email (terbatas max 20 hasil, tidak membocorkan data sensitif seperti no. HP/password).
-   * `POST /quiz/api/social/friends/request` — kirim permintaan pertemanan.
-   * `POST /quiz/api/social/friends/{id}/accept` & `/decline` & `DELETE /quiz/api/social/friends/{id}`.
+   * Wajib Bearer token valid → cek `duel_enabled == true` → cek `education_level == "UMUM"` (atau `duel_allow_students == true`). Tolak selain itu dengan `403 Forbidden` (`DUEL_NOT_ALLOWED`).
+4. **Endpoint Avatar & Sosial (`SocialEndpoints.cs`):**
+   * `GET /quiz/api/social/avatar/catalog` — katalog 6 layer, preset cepat, status item terbuka/terkunci & syarat membuka.
+   * `PUT /quiz/api/social/avatar` — simpan konfigurasi hasil rakitan `AvatarConfig` atau pilih preset.
+   * `GET /quiz/api/social/friends` — daftar teman (termasuk rekor *Head-to-Head* `myWins` vs `friendWins` & status online), permintaan masuk (`incoming`), dan terkirim (`outgoing`).
+   * `GET /quiz/api/social/users/search?q=...` — cari pengguna `UMUM` lewat `friend_code`, nama, atau email (maks 20 hasil, tanpa membocorkan no. HP/password).
+   * `POST /quiz/api/social/friends/request`, `POST /quiz/api/social/friends/{id}/accept`, `/decline`, `DELETE /quiz/api/social/friends/{id}`.
 
 ### Checklist Selesai Fase G2
-- [ ] Akun siswa `SD`/`SMP`/`SMA` ditolak `403 Forbidden` saat memanggil API sosial/duel (ketika `duel_allow_students = false`).
-- [ ] Pengguna `UMUM` dapat memilih avatar, melihat `friend_code`, mencari teman, dan menerima permintaan pertemanan.
-- [ ] Permintaan pertemanan duplikat atau menambah diri sendiri ditolak dengan status HTTP yang tepat (`400`/`409`).
+- [ ] Akun siswa `SD`/`SMP`/`SMA` ditolak `403 Forbidden` saat memanggil API avatar/sosial/duel (ketika `duel_allow_students = false`).
+- [ ] User `UMUM` dapat merakit avatar modular (6 layer), memakai preset/acak, dan ditolak bila mencoba memakai bingkai/aksesoris yang belum terbuka.
+- [ ] Pertemanan, kode teman unik, dan rekor *Head-to-Head* terhitung akurat.
 
 ---
 
-## Fase G3 — Mesin Duel Otak (Mode Klasik 6 Ronde × 3 PG, Bot AI & Top List Elo)
+## Fase G3 — Mesin Duel Otak (Mode Klasik, Penilaian 3 Lapis, Bot AI & Category Mastery)
 
-**Tujuan:** Membangun mesin inti pertandingan **Duel Otak Mode Klasik** yang persisten di PostgreSQL, lengkap dengan pengacakan kategori/soal, simulasi lawan Bot AI, perhitungan Elo Rating, dan papan peringkat **Top List**.
+**Tujuan:** Membangun mesin inti **Duel Otak Mode Klasik** (6 ronde × 3 PG), penilaian 3 lapis (*Match Score + Speed Bonus*, *Elo Anti-Farming*, *XP/Level & Achievements*), Bot AI adaptif, **Fakta Ajaib**, dan statistik kekuatan kategori.
 
 ### Target File
 * `src/QuizApp.Api/Services/EloRatingService.cs` *(baru)*
 * `src/QuizApp.Api/Services/DuelBotService.cs` *(baru)*
+* `src/QuizApp.Api/Services/AchievementService.cs` *(baru)*
 * `src/QuizApp.Api/Services/DuelService.cs` *(baru)*
 * `src/QuizApp.Api/Endpoints/DuelEndpoints.cs` *(baru)*
 * `src/QuizApp.Api/Models/DuelModels.cs` *(baru)*
 
 ### Langkah Pengerjaan
-1. **Mesin Elo Rating (`EloRatingService.cs`):**
-   * Rumus Elo standar: $E_A = \frac{1}{1 + 10^{(R_B - R_A)/400}}$, $\Delta R_A = \text{round}(K \cdot (S_A - E_A))$.
-   * `K = 32` untuk < 20 pertandingan, `K = 24` untuk >= 20 pertandingan; lantai rating minimum `100`.
-   * Lawan Bot AI memakai bobot `K = 12` agar Top List tetap adil terhadap pertandingan antar-manusia.
-   * Perbarui `duel_wins`, `duel_losses`, `duel_draws`, `duel_streak`, dan `duel_best_streak` dalam satu transaksi PostgreSQL.
+1. **Mesin Penilaian 3 Lapis (`EloRatingService.cs` & `AchievementService.cs`):**
+   * **Skor Pertandingan**: Benar = `+100` + Speed Bonus $\lfloor 50 \times \frac{\text{sisa\_ms}}{\text{batas\_ms}} \rfloor$ (`0–50`), Salah/Timeout = `0`. Tie-breaker: total skor → total benar → total `elapsed_ms` tercepat → seri.
+   * **Elo Rating + Anti-Exploit**:
+     * Ranked/Quick Match: `K = 32` (<20 match) / `K = 24` ($\ge$20 match), floor `100`, update `peak_duel_rating` bila mencetak rekor tertinggi baru.
+     * Friendly Duel antar teman yang sama: maks `duel_friendly_ranked_daily_cap` (`3×/hari`) dihitung Elo, selebihnya otomatis `is_ranked = 0`.
+     * Lawan Bot AI: `K = 10` dan tidak menaikkan rating melewati `duel_bot_elo_cap` (`1200`).
+     * Hitung divisi gelar otomatis (*Bronze → Grandmaster*).
+   * **XP, Level & Achievements**:
+     * Tambah XP (`+60` menang, `+35` seri, `+20` kalah, `+15` per ronde sempurna 3/3) dan naikkan `duel_level`.
+     * Evaluasi otomatis lencana (*First Blood*, *Hat-Trick 3 Streak*, *Unstoppable 5 Streak*, *Perfectionist 3/3*, *Tactician*, *Top 10 Legend*) ke `user_achievements` yang membuka aksesoris/bingkai Avatar.
 2. **Persona Bot AI (`DuelBotService.cs`):**
-   * Sediakan 8–12 persona Bot realistis (nama, avatar, rentang rating) dengan probabilitas benar adaptif (mis. 55%–80% sesuai rating pemain) dan waktu jawab simulasi realistis (`elapsed_ms`).
-   * Saat pemain menyelesaikan 1 ronde melawan Bot, Bot langsung mengisi jawaban ronde tersebut & memilih kategori ronde berikutnya (jika gilirannya) secara deterministik di server.
-3. **Mesin State Pertandingan 6 Ronde (`DuelService.cs`):**
-   * **Pembuatan Match**: Validasi jumlah duel aktif `<= duel_max_active_matches`; buat `duel_matches` + generate ronde 1 dengan 3 opsi kategori acak dari `subjects` (`UMUM` aktif yang memiliki soal PG cukup).
-   * **Pemilihan Kategori Ronde**: Hanya `chooser_user_id` yang boleh memilih 1 dari 3 kategori yang ditawarkan; server langsung mengunci 3 soal PG acak yang **belum pernah muncul pada ronde sebelumnya di match yang sama**.
-   * **Pengambilan Soal Ronde**: Acak posisi opsi A–D (Fisher-Yates per pemain atau konsisten per ronde via mapping server) **tanpa mengirim `answer_key`**.
-   * **Submit Jawaban**:
-     * Verifikasi opsi di server, hitung `is_correct` & skor dasar (+ bonus kecepatan opsional untuk tie-breaker `elapsed_ms`), perbarui statistik global `questions.times_answered` & `times_correct`.
-     * Kembalikan `isCorrect`, `correctOption` (setelah dijawab), `funFact` (*Fakta Ajaib*), skor ronde terbaru, dan status apakah ronde/duel selesai.
-   * **Penyelesaian Match (Ronde 6 Tuntas)**:
-     * Tentukan pemenang (`p1_score` vs `p2_score`, tie-breaker `p1_total_ms` vs `p2_total_ms`, atau seri).
-     * Jalankan `EloRatingService` dan simpan `p1_rating_delta`, `p2_rating_delta`, `winner_id`, `finished_at`.
-4. **Endpoint Duel & Top List (`DuelEndpoints.cs`):**
-   * `GET /quiz/api/duel/lobby` — daftar undangan masuk, duel aktif (giliran saya / menunggu lawan), dan riwayat 20 duel terakhir.
-   * `POST /quiz/api/duel/challenge` — tantang teman (`targetUserId`), cari lawan acak (`matchmaking`), atau langsung latih tanding Bot (`bot`), dengan parameter `mode: "classic" | "tactical"`.
+   * 10 persona Bot realistis (nama, avatar modular SVG, rating) dengan probabilitas benar adaptif & simulasi waktu jawab alami, menulis ke `duel_answers` dengan `player_slot = 2, user_id = NULL`.
+3. **Mesin State Pertandingan & `duel_question_states` (`DuelService.cs`):**
+   * Buat match + ronde 1 dengan 3 opsi kategori acak `UMUM`.
+   * Saat pemain membuka soal (`GET /round/play` atau per soal), buat/baca baris `duel_question_states` dengan `shuffled_options_json`, `option_map_json`, `opened_at`, dan `deadline_at` di PostgreSQL.
+   * Saat `POST /round/answer`: hitung `elapsed_ms` dari `opened_at` server, cek `deadline_at` (+ toleransi latensi jaringan 1,5 detik), perbarui `questions.times_answered`, `times_correct`, dan `option_stats_json`, lalu kembalikan hasil + **Fakta Ajaib (`fun_fact`)**.
+   * Saat ronde 6 selesai oleh kedua slot → finalisasi pemenang, Elo, XP, Achievements, dan update `duel_classic_wins` / `duel_tactical_wins` / `duel_perfect_rounds`.
+4. **Endpoint Inti Duel (`DuelEndpoints.cs`):**
+   * `GET /quiz/api/duel/lobby` — undangan masuk, duel aktif, riwayat duel, dan ringkasan *Category Mastery* (akurasi per 6 kategori).
+   * `POST /quiz/api/duel/challenge` (Teman / Quick Match / Bot) & `POST /quiz/api/duel/{id}/rematch`.
    * `POST /quiz/api/duel/{id}/accept`, `/decline`, `/forfeit`.
-   * `GET /quiz/api/duel/{id}` — papan skor *head-to-head* lengkap 6 ronde (avatar, rating, kategori tiap ronde, titik hijau/merah per 3 soal).
-   * `POST /quiz/api/duel/{id}/round/choose-category` — pilih kategori ronde berjalan.
-   * `GET /quiz/api/duel/{id}/round/play` — ambil 3 soal PG ronde aktif.
-   * `POST /quiz/api/duel/{id}/round/answer` — kirim jawaban 1 soal & terima hasil + **Fakta Ajaib**.
-   * `GET /quiz/api/duel/toplist?scope=global|friends&limit=50` — papan peringkat Top List Elo + posisi peringkat saya.
+   * `GET /quiz/api/duel/{id}` — papan skor *head-to-head* 6 ronde lengkap.
+   * `POST /quiz/api/duel/{id}/round/choose-category`, `GET /quiz/api/duel/{id}/round/play`, `POST /quiz/api/duel/{id}/round/answer`.
 
 ### Checklist Selesai Fase G3
-- [ ] Alur lengkap duel 6 ronde × 3 soal (18 soal unik tanpa duplikat) antara 2 akun manusia maupun melawan Bot AI berjalan mulus di PostgreSQL.
-- [ ] Skor, tie-breaker waktu, perubahan Elo, Win Streak, dan Top List Global/Teman terhitung akurat.
-- [ ] Kunci jawaban tidak pernah bocor sebelum soal dijawab; Fakta Ajaib muncul tepat setelah jawaban dikirim.
+- [ ] Duel 6 ronde × 3 PG (18 soal unik) antara 2 manusia & melawan Bot berjalan penuh di PostgreSQL.
+- [ ] Penilaian 3 lapis (*Match Score + Speed Bonus*, *Elo Anti-Win-Trading & Bot Cap*, *XP/Level/Achievements*) terverifikasi akurat.
+- [ ] Refresh browser di tengah soal tidak mereset timer karena `deadline_at` tersimpan di `duel_question_states`.
 
 ---
 
 ## Fase G4 — Mode Taktis (*Tactical Power-Ups*) Server-Authoritative
 
-**Tujuan:** Menghidupkan **Mode Taktis** dengan 4 kartu strategi yang seru, adil, dan 100% divalidasi di server agar tidak bisa dimanipulasi dari browser.
+**Tujuan:** Menghidupkan **Mode Taktis** dengan kartu strategi persisten di `duel_question_states` yang 100% divalidasi oleh server.
 
 ### Target File
 * `src/QuizApp.Api/Services/DuelService.cs`
@@ -160,33 +172,61 @@
 * `src/QuizApp.Api/Models/DuelModels.cs`
 
 ### Langkah Pengerjaan
-1. **Inisialisasi Kuota Power-Up per Pemain (`p1_powerups_json` / `p2_powerups_json`):**
-   * Saat `mode == "tactical"`, inisialisasi kuota di database:
-     * `fifty_fifty`: `2`
-     * `double_points`: `1`
-     * `extra_time`: `1`
-     * `crowd_stats`: `1`
-   * Tolak penggunaan power-up pada `mode == "classic"` (`400 BadRequest`).
-2. **Endpoint Aktivasi Kartu Taktis (`POST /quiz/api/duel/{id}/round/powerup`):**
-   * Input: `{ roundNumber, questionId, powerupType }`.
-   * Validasi ketat: match aktif, mode `tactical`, kuota > 0, soal belum dijawab, dan maksimal 1–2 power-up tertentu per soal (tidak boleh spam `fifty_fifty` dua kali pada soal yang sama).
-   * Efek respons server:
-     * **`fifty_fifty`**: kembalikan 2 indeks opsi salah yang harus dinonaktifkan di UI.
-     * **`double_points`**: tandai multiplier `2×` pada state soal aktif sehingga `SubmitAnswer` otomatis menggandakan poin bila benar.
-     * **`extra_time`**: tambahkan `+10` detik pada batas waktu soal aktif di server & kembalikan `addedSeconds: 10`.
-     * **`crowd_stats`**: hitung persentase distribusi jawaban berdasarkan `questions.times_answered` / `times_correct` (dengan distribusi probabilistik natural jika data historis masih minim) dan kembalikan persentase 4 opsi A–D.
-3. **Pencatatan & Transparansi Hasil:**
-   * Simpan `powerup_used` di `duel_answers` sehingga pada papan skor akhir ronde kedua pemain dapat melihat ikon kartu taktis yang sempat dipakai.
+1. **Kuota Kartu Mode Taktis per Pemain:**
+   * `fifty_fifty` (`2×`), `double_points` (`1×`), `extra_time` (`1×`), `crowd_stats` (`1×`), dan `shield` (`1×` — opsional via setting).
+   * Tolak penggunaan kartu pada `mode == "classic"` (`400 BadRequest`).
+2. **Endpoint Aktivasi Kartu (`POST /quiz/api/duel/{id}/round/powerup`):**
+   * Simpan status aktivasi langsung di `duel_question_states.active_powerups_json` dan `eliminated_options_json` dalam transaksi bersama pengurangan kuota di `duel_matches`:
+     * **`fifty_fifty`**: pilih 2 indeks opsi salah acak dari `option_map_json`, simpan agar konsisten bila halaman di-refresh.
+     * **`double_points`**: tandai `2×` pada `active_powerups_json` → menggandakan `base_points + speed_bonus` saat benar.
+     * **`extra_time`**: geser `deadline_at` maju `+10 detik` langsung di PostgreSQL.
+     * **`crowd_stats`**: baca `questions.option_stats_json` lalu petakan kembali ke urutan opsi teracak di layar pemain via `option_map_json` (dengan fallback distribusi natural jika total sampel < 10).
+     * **`shield`**: bila jawaban salah, tetap beri 50% `base_points` (+50 poin) dan tidak memutus syarat ronde sempurna.
+3. **Bonus Ronde Sempurna Mode Taktis:**
+   * Jika 3/3 benar pada 1 ronde Mode Taktis (atau terlindungi `shield`), tambahkan `+50 poin` bonus ronde.
 
 ### Checklist Selesai Fase G4
-- [ ] Kuota power-up berkurang persisten di PostgreSQL; percobaan memakai kuota habis atau di Mode Klasik ditolak (`400`).
-- [ ] `50:50` tidak pernah menghilangkan opsi jawaban yang benar; `2× Poin` tepat menggandakan poin saat benar; `+10 Detik` memperpanjang batas validasi waktu server.
+- [ ] Kuota power-up berkurang persisten; refresh halaman tetap mempertahankan efek `50:50`, `2× Poin`, dan tambahan `+10 Detik`.
+- [ ] Upaya memakai kuota habis, duplikat power-up pada soal yang sama, atau memanggil endpoint di Mode Klasik ditolak (`400`).
 
 ---
 
-## Fase G5 — Real-Time Live Duel (`SignalR Hub`), Background Workers, Rate Limiter & Nginx WebSocket
+## Fase G5 — Modul Hall of Fame Khusus Duel Otak / Quiz Duel
 
-**Tujuan:** Memungkinkan dua pemain **berduel di waktu yang sama secara real-time**, mengelola antrean matchmaking otomatis, menangani timeout/WO, dan menyiapkan reverse proxy Nginx untuk WebSocket.
+**Tujuan:** Membangun **Modul Hall of Fame Khusus Duel Otak** yang prestisius, terpisah penuh dari *Hall of Fame Sekolah*, mendukung 5 kategori kehormatan, filter periode (*All-Time / Mingguan / Bulanan*), serta arsip legenda juara musiman.
+
+### Target File
+* `src/QuizApp.Api/Services/DuelHallOfFameService.cs` *(baru)*
+* `src/QuizApp.Api/Endpoints/DuelHallOfFameEndpoints.cs` *(baru)*
+* `src/QuizApp.Api/Models/DuelModels.cs`
+
+### Langkah Pengerjaan
+1. **Engine Agregasi 5 Kategori Hall of Fame Duel (`DuelHallOfFameService.cs`):**
+   * **`category=elo`** *(Grandmaster Elo)*: Urutkan berdasarkan `duel_rating DESC, peak_duel_rating DESC, duel_wins DESC` (All-Time), atau total kenaikan/poin menang pada periode `weekly`/`monthly` dari `duel_matches WHERE status='finished' AND finished_at >= @since`.
+   * **`category=classic`** *(Raja Mode Klasik)*: Peringkat berdasarkan kemenangan & total skor khusus `mode = 'classic'`.
+   * **`category=tactical`** *(Raja Mode Taktis)*: Peringkat berdasarkan kemenangan & total skor khusus `mode = 'tactical'`.
+   * **`category=streak`** *(Unstoppable & Perfectionist)*: Peringkat berdasarkan `duel_best_streak DESC, duel_perfect_rounds DESC, duel_wins DESC`.
+   * **`category=friends`** *(Hall of Fame Lingkaran Teman)*: Filter pemain yang berada di daftar `friendships` (`status = 'accepted'`) + diri sendiri.
+   * Setiap entri menyertakan: `rank`, `userId`, `fullName`, `avatarId`, `avatarConfig`, `proTier`, `division`, `duelRating`, `peakDuelRating`, `duelLevel`, `wins`, `losses`, `draws`, `winRatePercent`, `bestStreak`, `perfectRounds`, `primaryMetric`.
+   * Sertakan objek **`myStanding`**: peringkat saya saat ini, jarak poin ke peringkat tepat di atas saya (`gapToNextRank`), dan apakah saya sudah masuk Top 3 / Top 10.
+2. **Arsip Legenda Juara Musiman (*Seasonal Legends*):**
+   * Method `ArchiveSeasonSnapshot(seasonKey, periodType)` menyimpan Top 3 per kategori (`elo`, `classic`, `tactical`, `streak`) secara idempoten ke `duel_hall_of_fame_seasons` dan otomatis membuka lencana **`SEASON_CHAMPION`** (+ bingkai Avatar *Grandmaster* / *Legend*) bagi para juara.
+3. **Endpoint Hall of Fame Duel (`DuelHallOfFameEndpoints.cs`):**
+   * `GET /quiz/api/duel/hall-of-fame?category=elo|classic|tactical|streak|friends&period=all|weekly|monthly&limit=50`
+   * `GET /quiz/api/duel/hall-of-fame/seasons?periodType=monthly|weekly&limit=12` — daftar arsip juara musim/bulan lalu beserta podium Top 3-nya.
+   * `GET /quiz/api/duel/hall-of-fame/me` — ringkasan prestasi Hall of Fame pribadi (peringkat di tiap kategori, gelar divisi, *peak rating*, dan riwayat trofi musiman).
+   * **Guard Ketat:** Menggunakan `RequireDuelEligible` sehingga 100% terpisah dari `/quiz/api/hall-of-fame` (Hall of Fame Sekolah untuk siswa `SD`/`SMP`/`SMA`).
+
+### Checklist Selesai Fase G5
+- [ ] Seluruh 5 kategori (`elo`, `classic`, `tactical`, `streak`, `friends`) × 3 periode (`all`, `weekly`, `monthly`) mengembalikan urutan akurat dan `myStanding` yang benar di PostgreSQL 16.
+- [ ] Arsip juara musiman tersimpan idempoten di `duel_hall_of_fame_seasons` dan membuka lencana/bingkai juara.
+- [ ] Hall of Fame Sekolah (`/quiz/api/hall-of-fame`) tidak berubah dan tidak tercampur data Duel.
+
+---
+
+## Fase G6 — Real-Time Live Duel (`SignalR Hub`), Quick Emotes, Background Workers & Nginx WS
+
+**Tujuan:** Menghidupkan duel **di waktu yang sama secara real-time**, reaksi cepat non-toksik, matchmaking & expiry otomatis, snapshot musiman Hall of Fame, serta proxy WebSocket Nginx.
 
 ### Target File
 * `src/QuizApp.Api/Hubs/DuelHub.cs` *(baru)*
@@ -198,75 +238,69 @@
 ### Langkah Pengerjaan
 1. **Presence Tracker & SignalR Hub (`PresenceTracker.cs`, `DuelHub.cs`):**
    * Daftarkan `builder.Services.AddSignalR()` dan `app.MapHub<DuelHub>("/quiz/hubs/duel")` di `Program.cs`.
-   * Autentikasi koneksi Hub menggunakan `TokenService` (membaca header `Authorization: Bearer ...` atau query `?access_token=...` untuk WebSocket browser) + verifikasi `RequireDuelEligible`.
-   * Event Hub (Server → Client):
-     * `FriendPresenceChanged(userId, isOnline)` — indikator hijau/abu-abu di Daftar Teman.
-     * `ChallengeReceived(matchSummary)` — popup undangan duel masuk secara langsung.
-     * `MatchMatched(matchId, opponent)` — notifikasi saat Quick Match menemukan lawan (manusia atau Bot).
-     * `MatchUpdated(matchSnapshot)` — sinkronisasi real-time saat lawan memilih kategori, menyelesaikan soal/ronde, memakai power-up, atau match selesai.
-     * `OpponentDisconnected(userId, graceSeconds)` & `OpponentReconnected(userId)`.
-   * Mode **Hybrid**: bila lawan sedang tidak terhubung ke Hub, semua aksi tetap tersimpan di PostgreSQL sehingga otomatis berjalan sebagai *Turn-Based Duel* yang bisa dibalas kapan saja sebelum `expires_at`.
-2. **Background Worker (`DuelBackgroundWorker.cs` — `BackgroundService`):**
-   * **Loop Matchmaking (setiap 2 detik)**:
-     * Pasangkan 2 pemain di `duel_matchmaking_queue` dengan `mode` sama dan selisih rating $\le 150$ (melebar $+100$ tiap 5 detik menunggu).
-     * Jika `duel_bot_fallback == true` dan pemain menunggu $\ge$ `duel_bot_wait_seconds` (default 12 detik), langsung buat match melawan **Bot AI** dan kirim event `MatchMatched`.
-   * **Loop Expiry & Cleanup (setiap 60 detik)**:
-     * Tandai duel `waiting_accept` atau `in_progress` yang melewati `expires_at` sebagai `expired` (kemenangan WO untuk pemain yang sudah menyelesaikan gilirannya) dan perbarui Elo.
-3. **Rate Limiting (`Program.cs`):**
-   * Konfigurasi ASP.NET Core built-in `RateLimiter` (`FixedWindow` per IP/user) untuk endpoint sensitif: registrasi/login, kirim tantangan duel, cari teman, dan submit jawaban.
-4. **Nginx WebSocket & Routing (`/duel/`) (`Deployment/nginx.conf`):**
-   * Tambahkan `location /quiz/hubs/` dengan header `Upgrade $http_upgrade`, `Connection "upgrade"`, `proxy_read_timeout 3600s`.
-   * Tambahkan `location /duel/` menuju `http://quizapp:1736/duel/` serta redirect `/duel` → `/duel/`.
+   * Autentikasi Bearer token via header / query `?access_token=...` + verifikasi `RequireDuelEligible`.
+   * Event Hub:
+     * `FriendPresenceChanged(userId, isOnline)`
+     * `ChallengeReceived(matchSummary)` & `MatchMatched(matchId, opponent)`
+     * `MatchUpdated(matchSnapshot)` (sinkronisasi kategori, skor live, power-up, & hasil akhir)
+     * `QuickEmoteReceived(matchId, fromUserId, emoteCode)` — 6 emote non-toksik yang divalidasi whitelist & di-throttle di server!
+     * `OpponentDisconnected(userId, graceSeconds)` & `OpponentReconnected(userId)` (grace period 20 detik).
+   * Mode **Hybrid**: bila lawan offline, aksi tetap tersimpan di PostgreSQL dan berjalan mulus sebagai Turn-Based Duel.
+2. **Background Worker (`DuelBackgroundWorker.cs`):**
+   * **Loop Matchmaking (tiap 2 detik)**: pasangkan antrean Elo terdekat (±150 melebar +100 tiap 5 detik) + Bot AI fallback setelah `duel_bot_wait_seconds`.
+   * **Loop Expiry & WO (tiap 60 detik)**: selesaikan duel kadaluarsa sebagai WO & update Elo.
+   * **Loop Arsip Hall of Fame Musiman (harian)**: otomatis arsipkan juara mingguan/bulanan saat pergantian periode ke `duel_hall_of_fame_seasons`.
+3. **Rate Limiting (`Program.cs`) & Nginx WebSocket (`Deployment/nginx.conf`):**
+   * Aktifkan `AddRateLimiter` untuk auth, challenge, search teman, emotes, dan submit jawaban.
+   * Tambahkan `location /quiz/hubs/` dengan `Upgrade`, `Connection "upgrade"`, `proxy_read_timeout 3600s` serta routing `/duel/`.
 
-### Checklist Selesai Fase G5
-- [ ] Dua browser berbeda yang sama-sama login akun `UMUM` menerima notifikasi tantangan dan update skor ronde secara real-time (< 500 ms) lewat `/quiz/hubs/duel`.
-- [ ] Quick Match berhasil memasangkan 2 pemain acak, dan otomatis memasangkan dengan Bot AI jika hanya ada 1 pemain setelah 12 detik.
-- [ ] Duel yang melewati `expires_at` otomatis diselesaikan oleh background worker.
-- [ ] Konfigurasi `Deployment/nginx.conf` lulus uji proxy WebSocket.
+### Checklist Selesai Fase G6
+- [ ] Dua klien online menerima tantangan, skor ronde, dan Quick Emotes secara real-time (< 500 ms) lewat `/quiz/hubs/duel`.
+- [ ] Quick Match memasangkan 2 pemain acak atau jatuh ke Bot AI setelah 12 detik; duel expired otomatis WO.
+- [ ] `Deployment/nginx.conf` valid dan meneruskan WebSocket dengan benar.
 
 ---
 
-## Fase G6 — Antarmuka Klien Modern & PWA (`/duel/`)
+## Fase G7 — Antarmuka Klien Modern & PWA (`/duel/`)
 
-**Tujuan:** Membangun pengalaman visual **Duel Otak** yang penuh warna, responsif (mobile-first & desktop), installable sebagai PWA, dengan avatar, animasi kartu taktis, efek suara opsional, Fakta Ajaib, dan Top List—terpisah bersih dari `/quiz/` legacy iPad 1.
+**Tujuan:** Membangun klien **Duel Otak** penuh warna, responsif (mobile-first & desktop), installable sebagai PWA, dengan **Avatar Builder SVG interaktif**, papan duel 6 ronde, Mode Taktis, Fakta Ajaib, dan halaman **Hall of Fame Duel Otak** — terpisah bersih dari `/quiz/` iPad 1.
 
 ### Target File
 * `src/QuizApp.Api/wwwroot/duel/index.html` *(baru)*
 * `src/QuizApp.Api/wwwroot/duel/duel.css` *(baru)*
+* `src/QuizApp.Api/wwwroot/duel/avatar-renderer.js` *(baru — renderer SVG modular reusable)*
 * `src/QuizApp.Api/wwwroot/duel/duel.js` *(baru)*
 * `src/QuizApp.Api/wwwroot/duel/manifest.json` *(baru — PWA)*
-* `src/QuizApp.Api/wwwroot/duel/lib/signalr.min.js` *(lokal agar tidak tergantung CDN eksternal/offline LAN)*
-* `src/QuizApp.Api/wwwroot/quiz/index.html` & `menu.js` *(tambahkan tombol akses cepat `⚔️ Arena Duel Otak` khusus pada Dashboard `UMUM` saja, tidak tampil di mode siswa)*
+* `src/QuizApp.Api/wwwroot/duel/lib/signalr-client.js` *(lokal, bebas CDN luar)*
+* `src/QuizApp.Api/wwwroot/quiz/index.html` & `menu.js` *(tambahkan tombol akses cepat `⚔️ Arena Duel Otak` khusus pada Dashboard `UMUM` saja)*
 
 ### Langkah Pengerjaan
-1. **Gerbang Autentikasi Wajib (`#duel-auth-view`):**
-   * Form Login & Register khusus `UMUM` (lengkap dengan Confirm Password, berbagi token & sesi dengan `/quiz/` jika sudah login akun `UMUM`).
-   * Jika akun yang login adalah siswa `SD`/`SMP`/`SMA` (dan `duel_allow_students = false`), tampilkan pesan ramah dengan tombol kembali ke halaman belajar `/quiz/`.
-2. **Lobby Duel Penuh Warna (`#duel-lobby-view`):**
-   * Header profil pemain: Avatar + bingkai Pro Tier + Rating Elo + Win Streak + tombol ganti Avatar + toggle SFX (suara).
-   * Kartu aksi utama: **⚡ Lawan Acak (Quick Match)** & **👥 Tantang Teman** dengan pemilih mode **🛡️ Mode Klasik** vs **🎯 Mode Taktis**.
-   * Daftar **Undangan Masuk** (Terima/Tolak), **Duel Aktif** (badge *Giliran Kamu!* vs *Menunggu Lawan*), dan **Riwayat Duel**.
-3. **Papan Skor Head-to-Head & Arena 6 Ronde (`#duel-match-view` & `#duel-play-view`):**
-   * Tampilan papan 6 ronde ala *Duel Otak*: Avatar kiri vs kanan, skor live, 3 indikator bulat hijau/merah per ronde, dan tombol *Pilih Kategori* (3 kartu kategori berwarna).
-   * Arena soal: Timer visual *progress bar*, 4 tombol opsi warna-warni, **bar kartu Taktis** (`50:50`, `2× Poin`, `+10s`, `📊 Statistik`) saat Mode Taktis, serta **Kartu 💡 Fakta Ajaib** setelah menjawab.
-   * Layar hasil akhir duel: selebrasi Menang/Seri/Kalah, animasi perubahan Elo (`+18 Elo`), tombol *Tantang Ulang (Rematch)*, dan kembali ke Lobby.
-4. **Tab Teman, Avatar & Top List:**
-   * Manajemen teman (salin `friend_code`, cari teman, indikator online real-time, tombol *Tantang*).
-   * Modal pemilih 16–24 Avatar Preset.
-   * Halaman **🏆 Top List** dengan podium Juara 1–3, tab *Global* vs *Teman*, badge Pro Tier, rating Elo, dan posisi peringkat saya.
-5. **Kesiapan PWA (`manifest.json`):**
-   * Konfigurasi nama aplikasi dinamis, warna tema, ikon, dan `display: standalone` agar bisa di-*Add to Home Screen* di HP Android/iOS.
+1. **Gerbang Autentikasi Wajib (`#duel-auth-view`):** Login/Register `UMUM` (berbagi token dengan `/quiz/`), pesan ramah kembali ke `/quiz/` bila akun siswa.
+2. **Modul Pembentukan Avatar Interaktif (`#duel-avatar-modal` + `avatar-renderer.js`):**
+   * Pratinjau live SVG besar di atas + tab 6 layer (*Wajah, Rambut/Hijab, Mata, Mulut, Aksesoris, Baju/Latar & Bingkai*).
+   * Tombol **🎲 Acak Avatar**, **Preset Cepat**, dan indikator gembok + syarat buka untuk item *unlockable*.
+3. **Lobby Duel & Statistik Kategori (`#duel-lobby-view`):**
+   * Kartu profil (Avatar SVG + Bingkai Divisi + Elo + Level XP + Win Streak + toggle SFX), grafik mini **Category Mastery** (6 kategori), aksi **Quick Match** / **Tantang Teman** (pilih Klasik/Taktis), undangan masuk, duel aktif, & riwayat.
+4. **Arena Duel 6 Ronde & Mode Taktis (`#duel-match-view`, `#duel-play-view`):**
+   * Papan 6 ronde *head-to-head* (Avatar SVG kiri vs kanan, 3 titik hasil/ronde, tombol **Quick Emotes**, tombol **Rematch** di akhir).
+   * Layar soal: timer bar sinkron server, 4 opsi penuh warna, bar kartu Taktis (`50:50`, `2× Poin`, `+10s`, `Statistik`, `Perisai`), dan kartu **💡 Fakta Ajaib** setelah menjawab.
+5. **Halaman Hall of Fame Khusus Duel Otak (`#duel-hof-view`):**
+   * **Podium Juara 1–3** (mahkota emas/perak/perunggu + Avatar SVG + Bingkai Divisi + rating/skor).
+   * Tab 5 kategori (*🏆 Grandmaster Elo*, *🛡️ Raja Klasik*, *🎯 Raja Taktis*, *🔥 Streak & Sempurna*, *👥 Teman*) + filter periode (*Sepanjang Masa / Mingguan / Bulanan*).
+   * Seksi **🏅 Arsip Legenda Musiman** (pemenang bulan/minggu sebelumnya) dan **Kartu Posisi Kamu** di bagian bawah layar.
+6. **Tab Teman & Pencapaian (*Achievements*):**
+   * Salin `friend_code`, cari teman, indikator online real-time, rekor *Head-to-Head*, tombol *Tantang*, dan galeri lencana terbuka/terkunci.
 
-### Checklist Selesai Fase G6
-- [ ] Alur lengkap dari login → pilih avatar → tambah teman → duel Klasik/Taktis 6 ronde → Fakta Ajaib → Top List berjalan mulus di layar HP (360px–430px) maupun Desktop.
-- [ ] Klien `/duel/` tidak bergantung CDN luar (SignalR JS & aset avatar 100% lokal).
-- [ ] Halaman siswa `/quiz/` untuk akun `SD`/`SMP`/`SMA` tetap bersih tanpa tombol Duel dan lulus `Phase5LegacyClientAuditTests`.
+### Checklist Selesai Fase G7
+- [ ] Avatar Builder SVG dapat merakit, mengacak, dan menyimpan avatar yang langsung tampil seragam di Lobby, Arena Duel, Teman, dan Hall of Fame Duel.
+- [ ] Seluruh tab Hall of Fame Duel (5 kategori × 3 periode + Arsip Musiman + Podium 1–3) tampil responsif di HP dan Desktop tanpa CDN luar.
+- [ ] Halaman siswa `/quiz/` untuk akun `SD`/`SMP`/`SMA` tetap bersih dan lulus `Phase5LegacyClientAuditTests`.
 
 ---
 
-## Fase G7 — Integrasi Panel Admin (`/quiz/admin/`)
+## Fase G8 — Integrasi Panel Admin (`/quiz/admin/`)
 
-**Tujuan:** Memberi Admin kendali penuh atas kebijakan Duel Otak, pengelolaan Fakta Ajaib pada Bank Soal, serta pemantauan pertandingan dan moderasi Top List.
+**Tujuan:** Memberi Admin kendali penuh atas kebijakan Duel Otak, pengelolaan Fakta Ajaib, pemantauan pertandingan, dan moderasi **Hall of Fame Duel**.
 
 ### Target File
 * `src/QuizApp.Api/Endpoints/AdminEndpoints.cs`
@@ -274,77 +308,73 @@
 * `src/QuizApp.Api/wwwroot/quiz/admin/admin.js`
 
 ### Langkah Pengerjaan
-1. **Modul 3 (Konfigurasi Aplikasi):**
-   * Tambahkan blok form **Kebijakan Gamifikasi & Duel Otak**: saklar `duel_enabled`, `duel_allow_students`, `duel_tactical_enabled`, `duel_bot_fallback`, `show_fun_fact_students`, serta input angka ronde, soal/ronde, detik/soal, waktu tunggu Bot, timeout giliran, dan batas duel aktif.
-2. **Modul 6 (Bank Soal) & Modul 4 (Import/Export):**
-   * Tambahkan input textarea opsional **Fakta Ajaib (`fun_fact`)** pada form Tambah/Edit Soal.
-   * Tampilkan indikator apakah soal sudah memiliki Fakta Ajaib pada tabel Bank Soal.
-3. **Monitoring Duel & Moderasi Top List (Admin):**
-   * Endpoint `GET /quiz/api/admin/duels/stats` & `GET /quiz/api/admin/duels` (berpagination): total duel berjalan/selesai, rasio Klasik vs Taktis vs Bot, dan daftar pertandingan terbaru.
-   * Endpoint `POST /quiz/api/admin/users/{id}/reset-duel-rating`: reset rating Elo/streak pemain bila ditemukan kecurangan (wajib tercatat di Audit Trail).
-   * Perbarui `BuildDatabaseStats` di `AdminEndpoints.cs` agar menampilkan 15 tabel (termasuk 5 tabel Duel & Pertemanan).
+1. **Modul 3 (Konfigurasi Aplikasi):** Blok *Kebijakan Gamifikasi & Duel Otak* (semua key `duel_*` termasuk `duel_allow_students`, `duel_friendly_ranked_daily_cap`, `duel_bot_elo_cap`, & `show_fun_fact_students`).
+2. **Modul 6 (Bank Soal) & Modul 4 (Import/Export):** Input `fun_fact` (*Fakta Ajaib*) + indikator status di tabel Bank Soal.
+3. **Monitoring Duel & Moderasi Hall of Fame Duel:**
+   * `GET /quiz/api/admin/duels/stats` & `GET /quiz/api/admin/duels` (berpagination).
+   * `POST /quiz/api/admin/duels/hall-of-fame/snapshot` — pemicu manual arsip juara musim/bulan Hall of Fame Duel.
+   * `POST /quiz/api/admin/users/{id}/reset-duel-rating` — reset rating/streak akun curang (tercatat di Audit Trail).
+   * Perbarui `BuildDatabaseStats` menampilkan seluruh **18 tabel** PostgreSQL/SQLite.
 
-### Checklist Selesai Fase G7
-- [ ] Admin dapat menghidupkan/mematikan Duel Otak & Mode Taktis secara langsung dari Modul 3 tanpa restart server.
-- [ ] Admin dapat menambah/mengedit Fakta Ajaib di Bank Soal dan melihat statistik 15 tabel PostgreSQL di Ringkasan Admin.
-- [ ] Seluruh aksi moderasi Duel tercatat di Modul 2 (Audit Trail).
+### Checklist Selesai Fase G8
+- [ ] Admin dapat mengatur seluruh kebijakan Duel, mengelola `fun_fact`, memicu arsip Hall of Fame Duel, dan memoderasi rating (tercatat di Audit Trail).
+- [ ] Ringkasan Database Admin menampilkan seluruh 18 tabel dengan akurat.
 
 ---
 
-## Fase G8 — Pengujian Otomatis (`Phase9`–`Phase11`), Audit Isolasi & Deployment Docker
+## Fase G9 — Pengujian Otomatis (`Phase9`–`Phase11`), Audit Isolasi & Deployment Docker
 
-**Tujuan:** Memastikan seluruh fitur gamifikasi & Duel Otak teruji menyeluruh (unit, HTTP API, SignalR real-time, PostgreSQL 16, dan Docker Compose) tanpa merusak fitur lama.
+**Tujuan:** Memverifikasi seluruh fitur gamifikasi, Avatar Builder, Duel Klasik/Taktis, Hall of Fame Duel, dan SignalR real-time di **PostgreSQL 16** dan Docker Compose tanpa regresi pada mode siswa.
 
 ### Target File
 * `src/QuizApp.Tests/Phase9SocialAndAvatarTests.cs` *(baru)*
-* `src/QuizApp.Tests/Phase10DuelEngineAndTacticalTests.cs` *(baru)*
+* `src/QuizApp.Tests/Phase10DuelEngineAndHallOfFameTests.cs` *(baru)*
 * `src/QuizApp.Tests/Phase11SignalRAndPostgresDuelTests.cs` *(baru)*
 * `Deployment/DEPLOY_DOCKER.md` & `README.md`
 
 ### Langkah Pengerjaan
-1. **`Phase9SocialAndAvatarTests.cs`:**
-   * Uji katalog avatar, ubah avatar, pencarian pengguna, kirim/terima/tolak pertemanan, serta isolasi ketat (`SD`/`SMP`/`SMA` ditolak `403` saat `duel_allow_students = false`).
-2. **`Phase10DuelEngineAndTacticalTests.cs`:**
-   * Uji simulasi penuh 6 ronde × 3 PG Mode Klasik (2 pemain manusia & melawan Bot AI), tidak ada soal berulang dalam 1 match, kalkulasi Elo & Win Streak, serta Top List Global vs Teman.
-   * Uji Mode Taktis: verifikasi `50:50`, `2× Poin`, `+10 Detik`, `Statistik Jawaban`, penolakan penggunaan saat kuota habis, dan penolakan di Mode Klasik.
-   * Uji Fakta Ajaib tidak bocor sebelum dijawab dan tampil setelah menjawab.
+1. **`Phase9SocialAndAvatarTests.cs`:** Uji Avatar Builder (validasi 6 layer, preset, penolakan item terkunci), `friend_code`, daftar teman, *Head-to-Head*, dan isolasi `403` akun siswa.
+2. **`Phase10DuelEngineAndHallOfFameTests.cs`:**
+   * Uji simulasi penuh 6 ronde Klasik & Taktis (manusia & Bot AI), `duel_question_states` anti-cheat timer & power-up, rumus penilaian 3 lapis (anti-win-trading cap 3×/hari & bot Elo cap 1200), Fakta Ajaib, XP/Achievements.
+   * Uji penuh **Modul Hall of Fame Duel** (5 kategori × 3 periode, `myStanding`, arsip `duel_hall_of_fame_seasons`, dan memastikan `/quiz/api/hall-of-fame` siswa tetap terisolasi).
 3. **`Phase11SignalRAndPostgresDuelTests.cs`:**
-   * Uji koneksi 2 klien SignalR nyata terhadap `/quiz/hubs/duel` (verifikasi terima event `ChallengeReceived` & `MatchUpdated` real-time).
-   * Jalankan seluruh suite pengujian terhadap kontainer **PostgreSQL 16** nyata (`QUIZAPP_TEST_PG_CONN`).
-   * Pastikan `Phase5LegacyClientAuditTests` dan seluruh 62 test lama (`Phase1`–`Phase8`) tetap 100% hijau.
-4. **Validasi Docker Stack Penuh:**
-   * Verifikasi `docker compose config`, build image, dan uji akses end-to-end melalui Nginx Port `3388` (`/quiz/`, `/duel/`, `/quiz/admin/`, dan WebSocket `/quiz/hubs/duel`).
+   * Uji koneksi 2 klien SignalR nyata (live challenge, update ronde, Quick Emotes) + jalankan seluruh suite pengujian terhadap kontainer **PostgreSQL 16** nyata (`QUIZAPP_TEST_PG_CONN`).
+   * Verifikasi `Phase5LegacyClientAuditTests` dan seluruh 62 pengujian lama (`Phase1`–`Phase8`) tetap 100% lulus.
+4. **Validasi Docker Stack Penuh:** Uji `docker compose config` & akses melalui Nginx Port `3388` (`/quiz/`, `/duel/`, `/quiz/admin/`, `/quiz/hubs/duel`).
 
-### Checklist Selesai Fase G8
-- [ ] 100% seluruh suite pengujian (`Phase1`–`Phase11`) lulus pada SQLite maupun **PostgreSQL 16**.
-- [ ] `node --check` lulus pada seluruh file JS (`/quiz/js/*.js`, `/quiz/admin/admin.js`, `/duel/*.js`).
-- [ ] `docker compose up -d --build` berjalan sehat (`quizapp-postgres`, `quizapp-api`, `quizapp-nginx`).
+### Checklist Selesai Fase G9
+- [ ] 100% suite pengujian (`Phase1`–`Phase11`) lulus di SQLite & **PostgreSQL 16**.
+- [ ] `node --check` lulus di seluruh file JS (`/quiz/js/*.js`, `/quiz/admin/admin.js`, `/duel/*.js`).
+- [ ] `docker compose up -d --build` berjalan sehat untuk 3 kontainer (`quizapp-postgres`, `quizapp-api`, `quizapp-nginx`).
 
 ---
 
 ## Ringkasan Urutan Eksekusi
 
 ```text
-Fase G1 (Skema PostgreSQL + fun_fact + Settings)
+Fase G1 (Skema PostgreSQL 8 Tabel Baru + fun_fact + Settings)
    │
    ▼
-Fase G2 (Avatar Preset + Teman + Guard Isolasi Siswa)
+Fase G2 (Modul Pembentukan Avatar SVG + Teman + Guard Isolasi Siswa)
    │
    ▼
-Fase G3 (Mesin Duel Klasik 6 Ronde + Bot AI + Elo + Top List)
+Fase G3 (Mesin Duel Klasik + Penilaian 3 Lapis + Bot AI + XP/Achievements)
    │
    ▼
-Fase G4 (Mode Taktis: 50:50, 2x Poin, +10 Detik, Statistik)
+Fase G4 (Mode Taktis: 50:50, 2x Poin, +10 Detik, Statistik, Perisai)
    │
    ▼
-Fase G5 (SignalR Real-Time Hub + Workers + Rate Limiter + Nginx WS)
+Fase G5 (Modul Hall of Fame Khusus Duel Otak: 5 Kategori + Arsip Musiman)
    │
    ▼
-Fase G6 (Klien Modern /duel/ + PWA + Integrasi Dashboard UMUM)
+Fase G6 (SignalR Real-Time + Quick Emotes + Workers + Rate Limiter + Nginx WS)
    │
    ▼
-Fase G7 (Panel Admin: Kebijakan Duel, Fakta Ajaib & Monitoring)
+Fase G7 (Klien Modern /duel/ + Avatar Builder UI + Hall of Fame Duel UI + PWA)
    │
    ▼
-Fase G8 (Testing Phase9–Phase11 + Live PostgreSQL 16 + Docker Stack)
+Fase G8 (Panel Admin: Kebijakan Duel, Fakta Ajaib & Moderasi Hall of Fame)
+   │
+   ▼
+Fase G9 (Testing Phase9–Phase11 + Live PostgreSQL 16 + Docker Stack)
 ```
