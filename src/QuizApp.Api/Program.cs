@@ -4,11 +4,25 @@ using QuizApp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Konfigurasi path database & kunci token
+// Konfigurasi database (PostgreSQL jika ConnectionString / DATABASE_URL diatur; fallback SQLite lokal) & kunci token
 var contentRoot = builder.Environment.ContentRootPath;
-var dbRelPath = builder.Configuration["QuizApp:DatabasePath"] ?? "Data/quiz.db";
-var dbFullPath = Path.IsPathRooted(dbRelPath) ? dbRelPath : Path.Combine(contentRoot, dbRelPath);
-Directory.CreateDirectory(Path.GetDirectoryName(dbFullPath)!);
+var pgConnStr =
+    builder.Configuration["QuizApp:ConnectionString"]
+    ?? builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+
+Db db;
+if (!string.IsNullOrWhiteSpace(pgConnStr))
+{
+    db = Db.UsePostgreSql(pgConnStr);
+}
+else
+{
+    var dbRelPath = builder.Configuration["QuizApp:DatabasePath"] ?? "Data/quiz.db";
+    var dbFullPath = Path.IsPathRooted(dbRelPath) ? dbRelPath : Path.Combine(contentRoot, dbRelPath);
+    Directory.CreateDirectory(Path.GetDirectoryName(dbFullPath)!);
+    db = new Db(dbFullPath);
+}
 
 var keyRelPath = builder.Configuration["QuizApp:TokenKeyPath"] ?? "Data/token.key";
 var keyFullPath = Path.IsPathRooted(keyRelPath) ? keyRelPath : Path.Combine(contentRoot, keyRelPath);
@@ -18,7 +32,6 @@ var uploadsDir = Path.Combine(contentRoot, "wwwroot", "uploads");
 Directory.CreateDirectory(uploadsDir);
 
 // Registrasi layanan inti
-var db = new Db(dbFullPath);
 Schema.Ensure(db);
 DatabaseSeeder.Seed(db);
 
@@ -118,6 +131,7 @@ app.MapGet("/quiz/api/health", (Db database) =>
     return Results.Ok(new
     {
         status = "ok",
+        databaseEngine = database.IsPostgreSql ? "PostgreSQL" : "SQLite",
         categories,
         subjects,
         chapters,

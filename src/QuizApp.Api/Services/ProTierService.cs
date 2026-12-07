@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 using QuizApp.Api.Data;
 
 namespace QuizApp.Api.Services;
@@ -57,7 +57,7 @@ public static class ProTierService
         _ => 1
     };
 
-    public static ProTierProgress ComputeProgress(Db db, SqliteConnection conn, long userId, SqliteTransaction? tx = null)
+    public static ProTierProgress ComputeProgress(Db db, DbConnection conn, long userId, DbTransaction? tx = null)
     {
         var totalUmumQuestions = conn.Scalar<long>(
             """
@@ -128,8 +128,8 @@ public static class ProTierService
 
     public static (bool Promoted, string PreviousTier, string CurrentTier, string? Message, ProTierProgress Progress) EvaluateAndPromote(
         Db db,
-        SqliteConnection conn,
-        SqliteTransaction tx,
+        DbConnection conn,
+        DbTransaction tx,
         long userId,
         DateTime nowUtc)
     {

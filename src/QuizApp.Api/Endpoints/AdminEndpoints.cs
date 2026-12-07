@@ -1,6 +1,6 @@
+using System.Data.Common;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Data.Sqlite;
 using QuizApp.Api.Data;
 using QuizApp.Api.Models;
 using QuizApp.Api.Services;
@@ -134,32 +134,20 @@ public static class AdminEndpoints
         return Results.Ok(BuildDatabaseStats(db, conn));
     }
 
-    private static object BuildDatabaseStats(Db db, SqliteConnection conn)
+    private static object BuildDatabaseStats(Db db, DbConnection conn)
     {
-        var sqliteVersion = conn.Scalar<string>("SELECT sqlite_version()") ?? "3.x";
-        var journalMode = (conn.Scalar<string>("PRAGMA journal_mode") ?? "wal").ToUpperInvariant();
-        var foreignKeys = conn.Scalar<long>("PRAGMA foreign_keys") == 1;
-        var pageSize = conn.Scalar<long>("PRAGMA page_size");
-        var pageCount = conn.Scalar<long>("PRAGMA page_count");
-        var freelistCount = conn.Scalar<long>("PRAGMA freelist_count");
-
-        var dbPath = db.DatabasePath;
-        long dbSizeBytes = File.Exists(dbPath) ? new FileInfo(dbPath).Length : pageSize * pageCount;
-        var walPath = dbPath + "-wal";
-        long walSizeBytes = File.Exists(walPath) ? new FileInfo(walPath).Length : 0;
-
         var tableSpecs = new (string Name, string Module, string Description)[]
         {
             ("questions", "Bank Soal", "Butir soal PG, Benar/Salah, Esai & referensi gambar"),
             ("chapters", "Master Data", "Bab kurikulum per mata pelajaran, semester 1/2 & UTS/UAS"),
             ("subjects", "Master Data", "Daftar mata pelajaran, kuota PG/Esai & mode esai"),
-            ("categories", "Master Data", "Jenjang pendidikan (SD, SMP, SMA)"),
-            ("users", "Pengelolaan User", "Akun siswa, profil sekolah, jenjang, kelas & nyawa"),
+            ("categories", "Master Data", "Jenjang pendidikan (SD, SMP, SMA, UMUM)"),
+            ("users", "Pengelolaan User", "Akun pengguna, profil sekolah/umum, jenjang, kelas & nyawa"),
             ("user_progress", "Gameplay", "Rekor bintang terbaik & ketuntasan per bab"),
             ("scores", "Gameplay", "Riwayat sesi bermain, skor & jawaban benar"),
             ("audit_logs", "Audit Trail", "Catatan aktivitas admin, pendaftaran & impor/ekspor"),
             ("app_settings", "Konfigurasi", "Pengaturan aplikasi & hash password admin PBKDF2"),
-            ("user_graduations", "Pengelolaan User", "Riwayat laporan kelulusan & kenaikan kelas/jenjang siswa")
+            ("user_graduations", "Pengelolaan User", "Riwayat laporan kelulusan & kenaikan kelas/jenjang")
         };
 
         var counts = tableSpecs.Select(t => new
@@ -184,19 +172,59 @@ public static class AdminEndpoints
             })
             .ToList();
 
+        if (db.IsPostgreSql)
+        {
+            var pgVer = conn.Scalar<string>("SHOW server_version") ?? "16";
+            var dbName = conn.Scalar<string>("SELECT current_database()") ?? "quizapp";
+            var dbSizeBytes = conn.Scalar<long>("SELECT pg_database_size(current_database())");
+            var activeConns = conn.Scalar<long>("SELECT COUNT(1) FROM pg_stat_activity WHERE datname = current_database()");
+
+            return new
+            {
+                engine = "PostgreSQL",
+                sqliteVersion = pgVer,
+                engineVersion = pgVer,
+                journalMode = $"MVCC / WAL ({activeConns} conn)",
+                foreignKeys = true,
+                pageSize = 8192L,
+                pageCount = dbSizeBytes / 8192L,
+                freelistCount = 0L,
+                dbFileName = dbName,
+                dbSizeBytes,
+                walSizeBytes = 0L,
+                totalSizeBytes = dbSizeBytes,
+                totalTables = tables.Count,
+                totalRows,
+                tables
+            };
+        }
+
+        var sqliteVersion = conn.Scalar<string>("SELECT sqlite_version()") ?? "3.x";
+        var journalMode = (conn.Scalar<string>("PRAGMA journal_mode") ?? "wal").ToUpperInvariant();
+        var foreignKeys = conn.Scalar<long>("PRAGMA foreign_keys") == 1;
+        var pageSize = conn.Scalar<long>("PRAGMA page_size");
+        var pageCount = conn.Scalar<long>("PRAGMA page_count");
+        var freelistCount = conn.Scalar<long>("PRAGMA freelist_count");
+
+        var dbPath = db.DatabasePath;
+        long sqliteSizeBytes = File.Exists(dbPath) ? new FileInfo(dbPath).Length : pageSize * pageCount;
+        var walPath = dbPath + "-wal";
+        long walSizeBytes = File.Exists(walPath) ? new FileInfo(walPath).Length : 0;
+
         return new
         {
             engine = "SQLite",
             sqliteVersion,
+            engineVersion = sqliteVersion,
             journalMode,
             foreignKeys,
             pageSize,
             pageCount,
             freelistCount,
             dbFileName = Path.GetFileName(dbPath),
-            dbSizeBytes,
+            dbSizeBytes = sqliteSizeBytes,
             walSizeBytes,
-            totalSizeBytes = dbSizeBytes + walSizeBytes,
+            totalSizeBytes = sqliteSizeBytes + walSizeBytes,
             totalTables = tables.Count,
             totalRows,
             tables
@@ -246,7 +274,7 @@ public static class AdminEndpoints
                 $"Menambah jenjang/kategori: {name}", null, clock.UtcNow);
             return Results.Ok(new { id });
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {
             return Results.Conflict(new { error = $"Kategori '{name}' sudah ada." });
         }
@@ -270,7 +298,7 @@ public static class AdminEndpoints
                 $"Memperbarui jenjang/kategori #{id}: {name}", null, clock.UtcNow);
             return Results.Ok(new { id });
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {
             return Results.Conflict(new { error = $"Kategori '{name}' sudah digunakan." });
         }
@@ -361,7 +389,7 @@ public static class AdminEndpoints
                 $"Menambah mata pelajaran: {name} (mode: {essayMode})", null, clock.UtcNow);
             return Results.Ok(new { id });
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {
             return Results.Conflict(new { error = $"Mata pelajaran '{name}' sudah ada di jenjang ini." });
         }
@@ -485,7 +513,7 @@ public static class AdminEndpoints
                 $"Menambah bab: {title} (Sem {body.Semester}, Bab {body.ChapterNumber})", null, clock.UtcNow);
             return Results.Ok(new { id });
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {
             return Results.Conflict(new { error = $"Bab nomor {body.ChapterNumber} pada Semester {body.Semester} di mapel ini sudah ada." });
         }
@@ -874,7 +902,7 @@ public static class AdminEndpoints
                 $"Menambah user baru: {fullName} ({email}, {level} Kls {gradeLevel?.ToString() ?? "*"})", null, clock.UtcNow);
             return Results.Ok(new { id });
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {
             return Results.Conflict(new { error = $"Email '{email}' sudah terdaftar." });
         }
@@ -938,7 +966,7 @@ public static class AdminEndpoints
                 $"Memperbarui data user #{id}: {fullName} ({level} Kls {gradeLevel?.ToString() ?? "*"})", null, clock.UtcNow);
             return Results.Ok(new { id });
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {
             return Results.Conflict(new { error = $"Email '{email}' sudah digunakan user lain." });
         }

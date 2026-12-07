@@ -213,7 +213,7 @@ public sealed class ImportExportService
         var existingQuestions = new HashSet<string>(
             conn.Query(
                 """
-                SELECT LOWER(c.name) || '|' || LOWER(s.name) || '|' || ch.semester || '|' || ch.chapter_number || '|' || LOWER(q.question_text) AS k
+                SELECT LOWER(c.name) || '|' || LOWER(s.name) || '|' || CAST(ch.semester AS TEXT) || '|' || CAST(ch.chapter_number AS TEXT) || '|' || LOWER(q.question_text) AS k
                 FROM questions q
                 JOIN chapters ch ON ch.id = q.chapter_id
                 JOIN subjects s ON s.id = q.subject_id
@@ -283,7 +283,7 @@ public sealed class ImportExportService
             // 1. Ensure Category (cached dalam transaksi)
             if (!categoryCache.TryGetValue(row.Level, out var categoryId))
             {
-                conn.Exec("INSERT OR IGNORE INTO categories (name, sort_order) VALUES (@name, @ord)",
+                conn.Exec("INSERT INTO categories (name, sort_order) VALUES (@name, @ord) ON CONFLICT DO NOTHING",
                     new
                     {
                         name = row.Level,
@@ -302,8 +302,9 @@ public sealed class ImportExportService
                     : "standard";
                 conn.Exec(
                     """
-                    INSERT OR IGNORE INTO subjects (category_id, name, essay_mode, pg_count, essay_count, is_active)
+                    INSERT INTO subjects (category_id, name, essay_mode, pg_count, essay_count, is_active)
                     VALUES (@categoryId, @name, @essayMode, 20, 5, 1)
+                    ON CONFLICT DO NOTHING
                     """,
                     new { categoryId, name = row.SubjectName, essayMode }, tx);
                 subjectId = conn.Scalar<long>(
@@ -318,8 +319,9 @@ public sealed class ImportExportService
             {
                 conn.Exec(
                     """
-                    INSERT OR IGNORE INTO chapters (subject_id, semester, semester_period, chapter_number, title, is_active)
+                    INSERT INTO chapters (subject_id, semester, semester_period, chapter_number, title, is_active)
                     VALUES (@subjectId, @semester, @period, @chapterNumber, @title, 1)
+                    ON CONFLICT DO NOTHING
                     """,
                     new
                     {

@@ -1,5 +1,5 @@
+using System.Data.Common;
 using System.Globalization;
-using Microsoft.Data.Sqlite;
 using QuizApp.Api.Data;
 
 namespace QuizApp.Api.Services;
@@ -75,14 +75,14 @@ public static class LifeService
 
     // ---------- Helper basis data ----------
 
-    public static LifeStatus Get(SqliteConnection conn, long userId, DateTime nowUtc)
+    public static LifeStatus Get(DbConnection conn, long userId, DateTime nowUtc)
     {
         var row = conn.QueryOne("SELECT lives, lives_updated_at FROM users WHERE id=@id", new { id = userId })
                   ?? throw new InvalidOperationException("User tidak ditemukan");
         return Compute(row.I("lives"), Parse(row.S("lives_updated_at")), nowUtc);
     }
 
-    public static LifeStatus TopUp(SqliteConnection conn, long userId, DateTime nowUtc)
+    public static LifeStatus TopUp(DbConnection conn, long userId, DateTime nowUtc)
     {
         var row = conn.QueryOne("SELECT lives, lives_updated_at FROM users WHERE id=@id", new { id = userId })
                   ?? throw new InvalidOperationException("User tidak ditemukan");
@@ -92,7 +92,7 @@ public static class LifeService
         return Compute(lives, anchor, nowUtc);
     }
 
-    public static LifeStatus LoseOne(SqliteConnection conn, long userId, DateTime nowUtc)
+    public static LifeStatus LoseOne(DbConnection conn, long userId, DateTime nowUtc)
     {
         var row = conn.QueryOne("SELECT lives, lives_updated_at FROM users WHERE id=@id", new { id = userId })
                   ?? throw new InvalidOperationException("User tidak ditemukan");

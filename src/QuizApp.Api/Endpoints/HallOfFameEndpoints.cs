@@ -50,7 +50,7 @@ public static class HallOfFameEndpoints
             LEFT JOIN user_progress up ON up.user_id = u.id AND up.is_completed = 1
             WHERE {string.Join(" AND ", whereClauses)}
             GROUP BY u.id
-            HAVING total_stars > 0 OR total_score > 0
+            HAVING COALESCE(SUM(up.best_stars), 0) > 0 OR COALESCE(SUM(up.best_score), 0) > 0
             ORDER BY total_stars DESC, total_score DESC, completed_chapters DESC, u.id ASC
             """;
 

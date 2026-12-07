@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 using QuizApp.Api.Data;
 
 namespace QuizApp.Api.Services;
@@ -34,15 +34,16 @@ public static class AppSettingsService
         ("admin_password_hash", "", "Hash password admin kustom (kosong = gunakan appsettings.json)")
     };
 
-    public static void EnsureDefaults(SqliteConnection conn)
+    public static void EnsureDefaults(DbConnection conn)
     {
         var now = LifeService.Format(DateTime.UtcNow);
         foreach (var (key, val, desc) in Defaults)
         {
             conn.Exec(
                 """
-                INSERT OR IGNORE INTO app_settings (key, value, description, updated_at)
+                INSERT INTO app_settings (key, value, description, updated_at)
                 VALUES (@key, @val, @desc, @now)
+                ON CONFLICT(key) DO NOTHING
                 """,
                 new { key, val, desc, now });
         }

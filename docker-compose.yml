@@ -1,18 +1,42 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: quizapp-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${QUIZ_PG_DB:-quizapp}
+      - POSTGRES_USER=${QUIZ_PG_USER:-quizapp}
+      - POSTGRES_PASSWORD=${QUIZ_PG_PASSWORD:-quizapp123}
+    volumes:
+      # Persistensi database PostgreSQL 16
+      - quizapp_pgdata:/var/lib/postgresql/data
+    ports:
+      # Port PostgreSQL host (default 5433 agar tidak bentrok dengan Postgres lokal di 5432)
+      - "${QUIZ_PG_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${QUIZ_PG_USER:-quizapp} -d ${QUIZ_PG_DB:-quizapp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   quizapp:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: quizapp-api
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:1736
-      - QuizApp__DatabasePath=/app/Data/quiz.db
+      - QuizApp__ConnectionString=Host=postgres;Port=5432;Database=${QUIZ_PG_DB:-quizapp};Username=${QUIZ_PG_USER:-quizapp};Password=${QUIZ_PG_PASSWORD:-quizapp123}
       - QuizApp__TokenKeyPath=/app/Data/token.key
       - QuizApp__AdminPassword=${QUIZ_ADMIN_PASSWORD:-admin123}
     volumes:
-      # Persistensi database SQLite & kunci sesi
+      # Persistensi kunci sesi token.key
       - quizapp_data:/app/Data
       # Persistensi gambar soal hasil Auto-Image Optimizer (.jpg maks 600px)
       - quizapp_uploads:/app/wwwroot/uploads
@@ -33,5 +57,6 @@ services:
       - ./Deployment/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
+  quizapp_pgdata:
   quizapp_data:
   quizapp_uploads:

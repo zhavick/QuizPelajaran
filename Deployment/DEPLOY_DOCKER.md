@@ -1,6 +1,6 @@
 # Panduan Deployment Docker — Game Quiz Edukasi (SD – SMA)
 
-Dokumen ini menjelaskan cara membangun, menjalankan, mem-backup, dan memelihara aplikasi **Game Quiz Edukasi (.NET 8 Minimal API + SQLite)** menggunakan **Docker** dan **Docker Compose**.
+Dokumen ini menjelaskan cara membangun, menjalankan, mem-backup, dan memelihara aplikasi **Game Quiz Edukasi (.NET 8 Minimal API + PostgreSQL 16)** menggunakan **Docker** dan **Docker Compose**.
 
 Konfigurasi ini dirancang agar berjalan mulus di server **Linux ARM64** (Raspberry Pi, Orange Pi, ARM Cloud) maupun **Linux/macOS AMD64**, menggunakan protokol **HTTP** agar **Apple iPad 1 (Safari iOS 5.1.1)** dapat terhubung tanpa error sertifikat TLS modern.
 
@@ -16,7 +16,7 @@ Konfigurasi ini dirancang agar berjalan mulus di server **Linux ARM64** (Raspber
 | :--- | :--- |
 | [Dockerfile](../Dockerfile) | Multi-stage build (.NET 8 SDK → ASP.NET 8 Runtime) dengan dukungan multi-arsitektur (`arm64` & `amd64`), listen di port `1736`. |
 | [.dockerignore](../.dockerignore) | Mengecualikan `bin/`, `obj/`, file database lokal, dan folder `Planning/` agar image tetap kecil. |
-| [docker-compose.yml](../docker-compose.yml) | Menjalankan 2 kontainer: `quizapp` (API port `1736`) dan `nginx` (UI port `3388`) dengan persistent volumes. |
+| [docker-compose.yml](../docker-compose.yml) | Menjalankan 3 kontainer: `postgres` (PostgreSQL 16 Alpine), `quizapp` (API port `1736`), dan `nginx` (UI port `3388`) dengan persistent volumes. |
 | [Deployment/nginx.conf](./nginx.conf) | Konfigurasi Nginx HTTP Port `3388` yang meneruskan `/quiz/`, `/quiz/admin/`, dan `/uploads/` ke `quizapp:1736` (limit upload `55M` untuk ZIP gambar). |
 
 ---
@@ -36,6 +36,10 @@ Jalankan perintah berikut dari **root folder aplikasi**:
 Buat file `.env` di root folder (opsional):
 ```env
 QUIZ_ADMIN_PASSWORD=PasswordAdminKuat2026
+QUIZ_PG_DB=quizapp
+QUIZ_PG_USER=quizapp
+QUIZ_PG_PASSWORD=PasswordPostgresKuat2026
+QUIZ_PG_PORT=5433
 QUIZ_API_PORT=1736
 QUIZ_UI_PORT=3388
 ```
@@ -77,17 +81,21 @@ docker compose up -d --build
 
 ---
 
-## 5. Persistensi Data & Backup SQLite
+## 5. Persistensi Data & Backup PostgreSQL
 
-Database SQLite (`quiz.db`), kunci token (`token.key`), dan gambar soal hasil kompresi tersimpan pada Docker named volumes:
-* `quizapp_data` → `/app/Data`
+Database **PostgreSQL 16**, kunci token (`token.key`), dan gambar soal hasil kompresi tersimpan pada Docker named volumes:
+* `quizapp_pgdata` → `/var/lib/postgresql/data` (Database PostgreSQL 16)
+* `quizapp_data` → `/app/Data` (`token.key`)
 * `quizapp_uploads` → `/app/wwwroot/uploads`
 
-### Backup Database & Gambar
+### Backup Database PostgreSQL & Gambar
 ```bash
-# Backup SQLite secara aman ke folder lokal ./backups
+# Backup PostgreSQL secara aman ke folder lokal ./backups
 mkdir -p backups
-docker cp quizapp-api:/app/Data/quiz.db "./backups/quiz_$(date +%Y%m%d_%H%M%S).db"
+docker exec quizapp-postgres pg_dump -U quizapp -d quizapp > "./backups/quizapp_$(date +%Y%m%d_%H%M%S).sql"
+
+# Restore PostgreSQL dari file SQL backup
+# cat ./backups/quizapp_YYYYMMDD_HHMMSS.sql | docker exec -i quizapp-postgres psql -U quizapp -d quizapp
 
 # Backup seluruh gambar soal
 docker run --rm -v quizapp_quizapp_uploads:/src -v "$(pwd)/backups":/dst alpine \

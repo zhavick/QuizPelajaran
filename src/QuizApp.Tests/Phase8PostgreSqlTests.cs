@@ -1,0 +1,225 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text.Json;
+using QuizApp.Api.Data;
+
+namespace QuizApp.Tests;
+
+/// <summary>
+/// Pengujian dukungan PostgreSQL (Npgsql):
+/// 1. Normalisasi connection string (URI postgres:// & key-value Npgsql).
+/// 2. Pengujian End-to-End HTTP nyata terhadap server QuizApp.Api yang terhubung ke PostgreSQL 16
+///    ketika variabel lingkungan QUIZAPP_TEST_PG_CONN tersedia.
+/// </summary>
+public class Phase8PostgreSqlTests
+{
+    [Fact]
+    public void NormalizePostgresConnectionString_SupportsUriAndKeyValue()
+    {
+        var uri = "postgres://quizapp:secret123@pg-host:5433/quizdb";
+        var dbFromUri = Db.UsePostgreSql(uri);
+        Assert.Equal(DbProvider.PostgreSql, dbFromUri.Provider);
+        Assert.True(dbFromUri.IsPostgreSql);
+        Assert.Equal("pg-host:5433/quizdb", dbFromUri.DatabasePath);
+
+        var kv = "Host=localhost;Port=5432;Database=quizapp;Username=quizapp;Password=pass";
+        var dbFromKv = Db.UsePostgreSql(kv);
+        Assert.Equal(DbProvider.PostgreSql, dbFromKv.Provider);
+        Assert.Equal("localhost:5432/quizapp", dbFromKv.DatabasePath);
+    }
+
+    [Fact]
+    public async Task EndToEnd_PostgreSql16_FullWorkflow_WhenConnectionProvided()
+    {
+        var pgConn = Environment.GetEnvironmentVariable("QUIZAPP_TEST_PG_CONN");
+        if (string.IsNullOrWhiteSpace(pgConn))
+        {
+            // Lewati secara aman jika lingkungan lokal tidak menyediakan PostgreSQL uji
+            return;
+        }
+
+        var tempDir = Path.Combine(Path.GetTempPath(), $"quizapp_pg_e2e_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        var port = GetFreePort();
+        Process? server = null;
+
+        try
+        {
+            var apiDll = Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..",
+                "QuizApp.Api", "bin", "Debug", "net8.0", "QuizApp.Api.dll"));
+            var contentRoot = Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "QuizApp.Api"));
+
+            var psi = new ProcessStartInfo("dotnet", $"\"{apiDll}\"")
+            {
+                WorkingDirectory = contentRoot,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            psi.Environment["ASPNETCORE_URLS"] = $"http://127.0.0.1:{port}";
+            psi.Environment["QuizApp__ConnectionString"] = pgConn;
+            psi.Environment["QuizApp__TokenKeyPath"] = Path.Combine(tempDir, "token.key");
+
+            server = Process.Start(psi) ?? throw new InvalidOperationException("Gagal menjalankan QuizApp.Api (PostgreSQL)");
+
+            using var http = new HttpClient(new HttpClientHandler { UseProxy = false })
+            {
+                BaseAddress = new Uri($"http://127.0.0.1:{port}")
+            };
+
+            // Tunggu server + schema + auto-seed CSV selesai di PostgreSQL (maks 60 detik)
+            JsonElement? healthJson = null;
+            for (var i = 0; i < 300; i++)
+            {
+                if (server.HasExited)
+                {
+                    var stdErr = await server.StandardError.ReadToEndAsync();
+                    var stdOut = await server.StandardOutput.ReadToEndAsync();
+                    throw new InvalidOperationException($"QuizApp.Api berhenti prematur (code {server.ExitCode}):\nSTDOUT:\n{stdOut}\nSTDERR:\n{stdErr}");
+                }
+                try
+                {
+                    var res = await http.GetAsync("/quiz/api/health");
+                    if (res.IsSuccessStatusCode)
+                    {
+                        healthJson = await res.Content.ReadFromJsonAsync<JsonElement>();
+                        break;
+                    }
+                }
+                catch { /* tunggu boot */ }
+                await Task.Delay(200);
+            }
+
+            Assert.NotNull(healthJson);
+            Assert.Equal("ok", healthJson!.Value.GetProperty("status").GetString());
+            Assert.Equal("PostgreSQL", healthJson.Value.GetProperty("databaseEngine").GetString());
+            Assert.True(healthJson.Value.GetProperty("questions").GetInt64() >= 2500);
+
+            // 1. Register user siswa + cek konflik email case-insensitive (Postgres 23505)
+            var uniqueEmail = $"pg.siswa.{Guid.NewGuid():N}@example.com";
+            var regRes = await http.PostAsJsonAsync("/quiz/api/auth/register", new
+            {
+                fullName = "Siswa Postgres",
+                phone = "081277770001",
+                email = uniqueEmail,
+                password = "password123",
+                confirmPassword = "password123",
+                educationLevel = "SD",
+                gradeLevel = 1
+            });
+            Assert.Equal(HttpStatusCode.OK, regRes.StatusCode);
+            var regJson = await regRes.Content.ReadFromJsonAsync<JsonElement>();
+            var studentToken = regJson.GetProperty("token").GetString()!;
+
+            var dupRes = await http.PostAsJsonAsync("/quiz/api/auth/register", new
+            {
+                fullName = "Duplikat Case",
+                phone = "081277770002",
+                email = uniqueEmail.ToUpperInvariant(),
+                password = "password123",
+                confirmPassword = "password123",
+                educationLevel = "SD",
+                gradeLevel = 1
+            });
+            Assert.Equal(HttpStatusCode.Conflict, dupRes.StatusCode);
+
+            using var studentHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = http.BaseAddress };
+            studentHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
+
+            // 2. Lengkapi profil sekolah -> ambil mapel -> jalankan Ujian Akhir -> selesaikan -> Hall of Fame
+            var profRes = await studentHttp.PutAsJsonAsync("/quiz/api/profile/school", new
+            {
+                schoolName = "SDIT Darul Hikmah",
+                gradeLevel = 1,
+                homeroomTeacher = "Ibu Aminah"
+            });
+            Assert.Equal(HttpStatusCode.OK, profRes.StatusCode);
+
+            var subJson = await studentHttp.GetFromJsonAsync<JsonElement>("/quiz/api/subjects?grade=1");
+            var firstSubId = subJson.GetProperty("subjects")[0].GetProperty("id").GetInt64();
+
+            var finalPlay = await studentHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={firstSubId}&chapterId=0&mode=final_exam");
+            Assert.True(finalPlay.GetProperty("isFinalExam").GetBoolean());
+            var finRes = await studentHttp.PostAsJsonAsync("/quiz/api/play/finish", new
+            {
+                sessionId = finalPlay.GetProperty("sessionId").GetString()
+            });
+            Assert.Equal(HttpStatusCode.OK, finRes.StatusCode);
+
+            // Verifikasi Hall of Fame (HAVING COALESCE(SUM(...)) valid di PostgreSQL)
+            var hofRes = await studentHttp.GetAsync("/quiz/api/hall-of-fame?scope=level");
+            Assert.Equal(HttpStatusCode.OK, hofRes.StatusCode);
+
+            // 3. Register & main Ilmu Umum (30 soal PG profesional)
+            var umumEmail = $"pg.umum.{Guid.NewGuid():N}@example.com";
+            var regUmum = await http.PostAsJsonAsync("/quiz/api/auth/register", new
+            {
+                fullName = "Pro Postgres",
+                phone = "081277779999",
+                email = umumEmail,
+                password = "password123",
+                confirmPassword = "password123",
+                educationLevel = "UMUM"
+            });
+            Assert.Equal(HttpStatusCode.OK, regUmum.StatusCode);
+            var umumToken = (await regUmum.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+
+            using var umumHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = http.BaseAddress };
+            umumHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", umumToken);
+
+            var umumStats = await umumHttp.GetFromJsonAsync<JsonElement>("/quiz/api/profile/stats");
+            Assert.Equal("Beginner Pro", umumStats.GetProperty("proTier").GetProperty("currentTier").GetString());
+
+            var umumSubs = await umumHttp.GetFromJsonAsync<JsonElement>("/quiz/api/subjects");
+            var umumSubId = umumSubs.GetProperty("subjects")[0].GetProperty("id").GetInt64();
+            var umumPlay = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={umumSubId}&chapterId=0&questionCount=30");
+            Assert.Equal(30, umumPlay.GetProperty("questions").GetArrayLength());
+
+            // 4. Admin login -> Database Stats (PostgreSQL) & Audit Trail Charts (substr + GROUP BY)
+            var admLogin = await http.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
+            Assert.Equal(HttpStatusCode.OK, admLogin.StatusCode);
+            var admToken = (await admLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+
+            using var adminHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = http.BaseAddress };
+            adminHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admToken);
+
+            var dbStats = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/database/stats");
+            Assert.Equal("PostgreSQL", dbStats.GetProperty("engine").GetString());
+            Assert.Equal(10, dbStats.GetProperty("totalTables").GetInt32());
+            Assert.True(dbStats.GetProperty("totalRows").GetInt64() >= 2500);
+            Assert.True(dbStats.GetProperty("totalSizeBytes").GetInt64() > 0);
+
+            var auditCharts = await adminHttp.GetAsync("/quiz/api/admin/audit-logs/stats");
+            Assert.Equal(HttpStatusCode.OK, auditCharts.StatusCode);
+
+            var usersList = await adminHttp.GetAsync("/quiz/api/admin/users");
+            Assert.Equal(HttpStatusCode.OK, usersList.StatusCode);
+        }
+        finally
+        {
+            if (server != null && !server.HasExited)
+            {
+                try { server.Kill(entireProcessTree: true); } catch { }
+                server.Dispose();
+            }
+            if (Directory.Exists(tempDir))
+            {
+                try { Directory.Delete(tempDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static int GetFreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+}

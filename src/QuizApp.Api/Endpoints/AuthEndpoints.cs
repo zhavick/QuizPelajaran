@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 using QuizApp.Api.Data;
 using QuizApp.Api.Models;
 using QuizApp.Api.Services;
@@ -59,7 +59,7 @@ public static class AuthEndpoints
         var schoolName = isGeneral ? "Ilmu Umum" : null;
 
         using var conn = db.Open();
-        var existingEmail = conn.Scalar<long>("SELECT COUNT(1) FROM users WHERE email=@email", new { email });
+        var existingEmail = conn.Scalar<long>("SELECT COUNT(1) FROM users WHERE LOWER(email)=LOWER(@email)", new { email });
         if (existingEmail > 0)
             return Results.Conflict(new { error = "Email sudah terdaftar. Silakan masuk dengan akun kamu." });
 
@@ -77,7 +77,7 @@ public static class AuthEndpoints
                 """,
                 new { fullName, phone, email, hash, level, schoolName, gradeLevel, profileCompleted, nowStr });
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {
             return Results.Conflict(new { error = "Email sudah terdaftar." });
         }
@@ -109,12 +109,12 @@ public static class AuthEndpoints
 
         if (identifier.Contains('@'))
         {
-            user = conn.QueryOne("SELECT * FROM users WHERE email=@email", new { email = identifier.ToLowerInvariant() });
+            user = conn.QueryOne("SELECT * FROM users WHERE LOWER(email)=LOWER(@email)", new { email = identifier.ToLowerInvariant() });
         }
         else
         {
             var normPhone = AuthHelper.NormalizePhone(identifier);
-            user = conn.QueryOne("SELECT * FROM users WHERE phone=@phone OR email=@raw", new { phone = normPhone, raw = identifier.ToLowerInvariant() });
+            user = conn.QueryOne("SELECT * FROM users WHERE phone=@phone OR LOWER(email)=LOWER(@raw)", new { phone = normPhone, raw = identifier.ToLowerInvariant() });
         }
 
         if (user == null || !PasswordHasher.Verify(password, user.S("password_hash")))
@@ -316,7 +316,7 @@ public static class AuthEndpoints
         });
     }
 
-    internal static object BuildUserStats(Db db, SqliteConnection conn, long userId, string level)
+    internal static object BuildUserStats(Db db, DbConnection conn, long userId, string level)
     {
         var prog = conn.QueryOne(
             """
@@ -461,7 +461,7 @@ public static class AuthEndpoints
         };
     }
 
-    internal static List<object> LoadGraduationHistory(SqliteConnection conn, long userId)
+    internal static List<object> LoadGraduationHistory(DbConnection conn, long userId)
     {
         return conn.Query(
             """

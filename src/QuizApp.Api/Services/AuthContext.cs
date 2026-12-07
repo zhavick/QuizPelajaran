@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 using QuizApp.Api.Data;
 using QuizApp.Api.Models;
 
@@ -121,7 +121,7 @@ public static class AuthHelper
             ProTier: proTier);
     }
 
-    public static StudentProfileDto LoadProfileDto(SqliteConnection conn, long userId, DateTime nowUtc)
+    public static StudentProfileDto LoadProfileDto(DbConnection conn, long userId, DateTime nowUtc)
     {
         var row = conn.QueryOne("SELECT * FROM users WHERE id=@id", new { id = userId })
                   ?? throw new InvalidOperationException("User tidak ditemukan.");

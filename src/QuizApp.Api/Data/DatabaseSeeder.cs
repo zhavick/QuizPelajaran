@@ -1,5 +1,5 @@
+using System.Data.Common;
 using System.Text.Json;
-using Microsoft.Data.Sqlite;
 
 namespace QuizApp.Api.Data;
 
@@ -26,7 +26,7 @@ public static class DatabaseSeeder
         foreach (var (name, order) in levels)
         {
             conn.Exec(
-                "INSERT OR IGNORE INTO categories (name, sort_order) VALUES (@name, @order)",
+                "INSERT INTO categories (name, sort_order) VALUES (@name, @order) ON CONFLICT DO NOTHING",
                 new { name, order }, tx);
             var id = conn.Scalar<long>("SELECT id FROM categories WHERE name=@name", new { name }, tx);
             categoryIds[name] = id;
@@ -55,8 +55,9 @@ public static class DatabaseSeeder
 
                 conn.Exec(
                     """
-                    INSERT OR IGNORE INTO chapters (subject_id, semester, semester_period, chapter_number, title, is_active)
+                    INSERT INTO chapters (subject_id, semester, semester_period, chapter_number, title, is_active)
                     VALUES (@subjectId, @semester, @period, @chapterNumber, @title, 1)
+                    ON CONFLICT DO NOTHING
                     """,
                     new { subjectId = currentSubjectId, semester, period, chapterNumber, title }, tx);
 
@@ -78,8 +79,9 @@ public static class DatabaseSeeder
 
                 conn.Exec(
                     """
-                    INSERT OR IGNORE INTO subjects (category_id, name, essay_mode, pg_count, essay_count, is_active)
+                    INSERT INTO subjects (category_id, name, essay_mode, pg_count, essay_count, is_active)
                     VALUES (@catId, @subjectName, @essayMode, 20, 5, 1)
+                    ON CONFLICT DO NOTHING
                     """,
                     new { catId, subjectName, essayMode }, tx);
 
@@ -98,8 +100,8 @@ public static class DatabaseSeeder
     }
 
     private static void InsertQuestionIfMissing(
-        SqliteConnection conn,
-        SqliteTransaction tx,
+        DbConnection conn,
+        DbTransaction tx,
         long subjectId,
         long chapterId,
         string line)
