@@ -67,6 +67,8 @@
 
   function logout() {
     localStorage.removeItem(TOKEN_KEY);
+    if ($('admin-username')) $('admin-username').value = '';
+    if ($('admin-password')) $('admin-password').value = '';
     $('admin-app').classList.add('hidden');
     $('admin-login-screen').classList.remove('hidden');
   }
@@ -916,9 +918,17 @@
   $('admin-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('login-error').classList.add('hidden');
+    const username = ($('admin-username')?.value || '').trim();
+    const password = $('admin-password')?.value || '';
+    if (!username || !password) {
+      $('login-error').textContent = 'Username dan Password admin wajib diisi.';
+      $('login-error').classList.remove('hidden');
+      return;
+    }
     try {
-      const d = await api('/quiz/api/admin/login', { method: 'POST', json: { password: $('admin-password').value } });
+      const d = await api('/quiz/api/admin/login', { method: 'POST', json: { username, password } });
       localStorage.setItem(TOKEN_KEY, d.token);
+      $('admin-username').value = '';
       $('admin-password').value = '';
       enterApp();
     } catch (err) {

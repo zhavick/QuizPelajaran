@@ -71,17 +71,25 @@ public static class AdminEndpoints
 
     private static IResult AdminLogin(HttpRequest httpReq, AdminLoginRequest req, Db db, IConfiguration config, TokenService tokens, IClock clock)
     {
-        if (!AppSettingsService.VerifyAdminPassword(db, config, req.Password ?? ""))
+        var username = (req.Username ?? "").Trim();
+        var password = req.Password ?? "";
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {
-            AuditService.Log(db, httpReq, "admin", "AUTH", "LOGIN_FAILED", "admin", "0",
-                "Percobaan login admin gagal (password salah).", null, clock.UtcNow);
-            return Results.Json(new { error = "Password admin salah." }, statusCode: 401);
+            return Results.BadRequest(new { error = "Username dan Password admin wajib diisi." });
+        }
+
+        if (!AppSettingsService.VerifyAdminCredentials(db, config, username, password))
+        {
+            AuditService.Log(db, httpReq, $"admin:{username}", "AUTH", "LOGIN_FAILED", "admin", "0",
+                $"Percobaan login admin gagal untuk username '{username}'.", null, clock.UtcNow);
+            return Results.Json(new { error = "Username atau Password admin salah." }, statusCode: 401);
         }
 
         var token = tokens.Issue("admin", 0, clock.UtcNow);
-        AuditService.Log(db, httpReq, "admin", "AUTH", "LOGIN", "admin", "0",
-            "Admin berhasil masuk ke Dashboard.", null, clock.UtcNow);
-        return Results.Ok(new { token });
+        AuditService.Log(db, httpReq, $"admin:{username}", "AUTH", "LOGIN", "admin", "0",
+            $"Admin '{username}' berhasil masuk ke Dashboard.", null, clock.UtcNow);
+        return Results.Ok(new { token, username });
     }
 
     private static IResult GetOverview(HttpRequest req, Db db, TokenService tokens)

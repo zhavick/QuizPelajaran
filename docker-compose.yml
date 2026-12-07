@@ -34,6 +34,7 @@ services:
       - ASPNETCORE_URLS=http://+:1736
       - QuizApp__ConnectionString=Host=postgres;Port=5432;Database=${QUIZ_PG_DB:-quizapp};Username=${QUIZ_PG_USER:-quizapp};Password=${QUIZ_PG_PASSWORD:-quizapp123}
       - QuizApp__TokenKeyPath=/app/Data/token.key
+      - QuizApp__AdminUsername=${QUIZ_ADMIN_USERNAME:-admin}
       - QuizApp__AdminPassword=${QUIZ_ADMIN_PASSWORD:-admin123}
     volumes:
       # Persistensi kunci sesi token.key

@@ -168,9 +168,20 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
             .First(s => s.GetProperty("name").GetString() == "Matematika SD")
             .GetProperty("id").GetInt64();
 
-        // 6. Login Admin untuk ambil ID mapel Kimia SMA lalu pastikan akun SD DITOLAK (403) saat mencoba akses Kimia SMA
+        // 6. Login Admin wajib mengisi username dan password (tidak boleh otomatis / password-only)
         using var adminHttp = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = _http.BaseAddress };
-        var adminLogin = await adminHttp.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
+        var adminLoginHtml = await adminHttp.GetStringAsync("/quiz/admin/");
+        Assert.Contains("id=\"admin-username\"", adminLoginHtml);
+        Assert.Contains("id=\"admin-password\"", adminLoginHtml);
+        Assert.DoesNotContain("id=\"admin-username\" value=\"admin\"", adminLoginHtml);
+
+        var adminMissingUser = await adminHttp.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
+        Assert.Equal(HttpStatusCode.BadRequest, adminMissingUser.StatusCode);
+
+        var adminWrongUser = await adminHttp.PostAsJsonAsync("/quiz/api/admin/login", new { username = "bukanadmin", password = "admin123" });
+        Assert.Equal(HttpStatusCode.Unauthorized, adminWrongUser.StatusCode);
+
+        var adminLogin = await adminHttp.PostAsJsonAsync("/quiz/api/admin/login", new { username = "admin", password = "admin123" });
         Assert.Equal(HttpStatusCode.OK, adminLogin.StatusCode);
         var adminToken = (await adminLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
         adminHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);

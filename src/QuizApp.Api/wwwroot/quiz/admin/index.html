@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Panel Admin — QuizPelajaran (SD – SMA)</title>
-  <link rel="stylesheet" href="/quiz/admin/admin.css?v=20261207">
+  <link rel="stylesheet" href="/quiz/admin/admin.css?v=20261208">
 </head>
 <body>
 
@@ -15,9 +15,11 @@
       <h1 id="admin-login-app-title">QuizPelajaran Admin</h1>
       <p>Masuk untuk mengelola User, Audit Trail, Konfigurasi Aplikasi, Import/Export, Master Data Quiz, dan Bank Soal.</p>
       <div id="login-error" class="alert alert-error hidden"></div>
-      <form id="admin-login-form">
+      <form id="admin-login-form" autocomplete="off">
+        <label for="admin-username">Username Admin</label>
+        <input type="text" id="admin-username" name="username" placeholder="Masukkan username admin" autocomplete="username" required>
         <label for="admin-password">Password Admin</label>
-        <input type="password" id="admin-password" placeholder="Masukkan password admin" required>
+        <input type="password" id="admin-password" name="password" placeholder="Masukkan password admin" autocomplete="current-password" required>
         <button type="submit" class="btn btn-primary btn-block">Masuk Dashboard</button>
       </form>
       <div class="login-footer">
@@ -785,6 +787,6 @@
     </main>
   </div>
 
-  <script src="/quiz/admin/admin.js?v=20261207"></script>
+  <script src="/quiz/admin/admin.js?v=20261208"></script>
 </body>
 </html>

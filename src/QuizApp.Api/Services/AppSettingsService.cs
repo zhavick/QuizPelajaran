@@ -31,6 +31,7 @@ public static class AppSettingsService
         ("umum_deduct_life_on_wrong", "true", "Kurangi 1 nyawa global saat jawaban salah di Ilmu Umum"),
         ("umum_advance_threshold_percent", "49", "Persentase pencapaian bintang dari total soal Ilmu Umum untuk otomatis naik ke Advance Pro"),
         ("umum_expert_threshold_percent", "98", "Persentase pencapaian bintang dari total soal Ilmu Umum untuk otomatis naik ke Expert Pro (maks 98%)"),
+        ("admin_username", "", "Username admin kustom (kosong = gunakan QuizApp:AdminUsername / 'admin')"),
         ("admin_password_hash", "", "Hash password admin kustom (kosong = gunakan appsettings.json)")
     };
 
@@ -102,6 +103,30 @@ public static class AppSettingsService
                 new { key = kv.Key.Trim(), val = (kv.Value ?? "").Trim(), nowStr }, tx);
         }
         tx.Commit();
+    }
+
+    public static string GetExpectedAdminUsername(Db db, IConfiguration config)
+    {
+        var customUser = GetString(db, "admin_username", "").Trim();
+        if (!string.IsNullOrWhiteSpace(customUser))
+            return customUser;
+
+        var configured = (config["QuizApp:AdminUsername"] ?? "").Trim();
+        return string.IsNullOrWhiteSpace(configured) ? "admin" : configured;
+    }
+
+    public static bool VerifyAdminCredentials(Db db, IConfiguration config, string? inputUsername, string? inputPassword)
+    {
+        var uname = (inputUsername ?? "").Trim();
+        var pass = inputPassword ?? "";
+        if (string.IsNullOrWhiteSpace(uname) || string.IsNullOrWhiteSpace(pass))
+            return false;
+
+        var expectedUser = GetExpectedAdminUsername(db, config);
+        if (!string.Equals(uname, expectedUser, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return VerifyAdminPassword(db, config, pass);
     }
 
     public static bool VerifyAdminPassword(Db db, IConfiguration config, string inputPassword)

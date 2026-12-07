@@ -1,6 +1,6 @@
 namespace QuizApp.Api.Models;
 
-public sealed record AdminLoginRequest(string Password);
+public sealed record AdminLoginRequest(string? Username, string? Password);
 
 public sealed record CategoryUpsertRequest(
     string Name,

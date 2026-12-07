@@ -180,8 +180,11 @@ public class Phase8PostgreSqlTests
             var umumPlay = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={umumSubId}&chapterId=0&questionCount=30");
             Assert.Equal(30, umumPlay.GetProperty("questions").GetArrayLength());
 
-            // 4. Admin login -> Database Stats (PostgreSQL) & Audit Trail Charts (substr + GROUP BY)
-            var admLogin = await http.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
+            // 4. Admin login wajib username + password -> Database Stats (PostgreSQL) & Audit Trail Charts
+            var admMissingUser = await http.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
+            Assert.Equal(HttpStatusCode.BadRequest, admMissingUser.StatusCode);
+
+            var admLogin = await http.PostAsJsonAsync("/quiz/api/admin/login", new { username = "admin", password = "admin123" });
             Assert.Equal(HttpStatusCode.OK, admLogin.StatusCode);
             var admToken = (await admLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
 
