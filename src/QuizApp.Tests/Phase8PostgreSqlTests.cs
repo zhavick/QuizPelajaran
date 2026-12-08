@@ -193,6 +193,40 @@ public class Phase8PostgreSqlTests
             var pgFriendsList = await umumHttp.GetFromJsonAsync<JsonElement>("/quiz/api/social/friends");
             Assert.Equal(0, pgFriendsList.GetProperty("totalFriends").GetInt32());
 
+            // 3c. Verifikasi Fase G3 & G4 di PostgreSQL 16: Duel Mode Taktis vs Bot AI + Power-Ups + Fakta Ajaib
+            var pgDuelStart = await umumHttp.PostAsJsonAsync("/quiz/api/duel/challenge", new { opponentType = "bot", mode = "tactical" });
+            Assert.Equal(HttpStatusCode.OK, pgDuelStart.StatusCode);
+            var pgMatchId = (await pgDuelStart.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("matchId").GetInt64();
+
+            var pgMatchDetail = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/duel/{pgMatchId}");
+            var pgSubId = pgMatchDetail.GetProperty("rounds")[0].GetProperty("offeredSubjects")[0].GetProperty("id").GetInt64();
+            Assert.Equal(HttpStatusCode.OK, (await umumHttp.PostAsJsonAsync($"/quiz/api/duel/{pgMatchId}/round/choose-category", new { roundNumber = 1, subjectId = pgSubId })).StatusCode);
+
+            var pgRoundPlay = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/duel/{pgMatchId}/round/play?round=1");
+            var pgQuestions = pgRoundPlay.GetProperty("questions").EnumerateArray().ToList();
+            Assert.Equal(3, pgQuestions.Count);
+
+            var pgQ0 = pgQuestions[0].GetProperty("questionId").GetInt64();
+            Assert.Equal(HttpStatusCode.OK, (await umumHttp.PostAsJsonAsync($"/quiz/api/duel/{pgMatchId}/round/powerup", new { roundNumber = 1, questionId = pgQ0, powerupType = "fifty_fifty" })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await umumHttp.PostAsJsonAsync($"/quiz/api/duel/{pgMatchId}/round/powerup", new { roundNumber = 1, questionId = pgQ0, powerupType = "double_points" })).StatusCode);
+
+            foreach (var pq in pgQuestions)
+            {
+                var aRes = await umumHttp.PostAsJsonAsync($"/quiz/api/duel/{pgMatchId}/round/answer", new
+                {
+                    roundNumber = 1,
+                    questionId = pq.GetProperty("questionId").GetInt64(),
+                    selectedOptionIndex = 0
+                });
+                Assert.Equal(HttpStatusCode.OK, aRes.StatusCode);
+                var aJson = await aRes.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.False(string.IsNullOrWhiteSpace(aJson.GetProperty("funFact").GetString()));
+            }
+
+            // Setelah Ronde 1 selesai, Bot AI otomatis melengkapi ronde 1 & lanjut ke Ronde 2 di PostgreSQL 16!
+            var pgMatchAfterR1 = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/duel/{pgMatchId}");
+            Assert.Equal(2, pgMatchAfterR1.GetProperty("currentRound").GetInt32());
+
             // 4. Admin login wajib username + password -> Database Stats (PostgreSQL) & Audit Trail Charts
             var admMissingUser = await http.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
             Assert.Equal(HttpStatusCode.BadRequest, admMissingUser.StatusCode);

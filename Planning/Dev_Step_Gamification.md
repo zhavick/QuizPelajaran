@@ -156,9 +156,9 @@
    * `POST /quiz/api/duel/{id}/round/choose-category`, `GET /quiz/api/duel/{id}/round/play`, `POST /quiz/api/duel/{id}/round/answer`.
 
 ### Checklist Selesai Fase G3
-- [ ] Duel 6 ronde × 3 PG (18 soal unik) antara 2 manusia & melawan Bot berjalan penuh di PostgreSQL.
-- [ ] Penilaian 3 lapis (*Match Score + Speed Bonus*, *Elo Anti-Win-Trading & Bot Cap*, *XP/Level/Achievements*) terverifikasi akurat.
-- [ ] Refresh browser di tengah soal tidak mereset timer karena `deadline_at` tersimpan di `duel_question_states`.
+- [x] Duel 6 ronde × 3 PG (18 soal unik) antara 2 manusia & melawan Bot berjalan penuh di PostgreSQL.
+- [x] Penilaian 3 lapis (*Match Score + Speed Bonus*, *Elo Anti-Win-Trading & Bot Cap*, *XP/Level/Achievements*) terverifikasi akurat.
+- [x] Refresh browser di tengah soal tidak mereset timer karena `deadline_at` tersimpan di `duel_question_states`.
 
 ---
 
@@ -186,8 +186,8 @@
    * Jika 3/3 benar pada 1 ronde Mode Taktis (atau terlindungi `shield`), tambahkan `+50 poin` bonus ronde.
 
 ### Checklist Selesai Fase G4
-- [ ] Kuota power-up berkurang persisten; refresh halaman tetap mempertahankan efek `50:50`, `2× Poin`, dan tambahan `+10 Detik`.
-- [ ] Upaya memakai kuota habis, duplikat power-up pada soal yang sama, atau memanggil endpoint di Mode Klasik ditolak (`400`).
+- [x] Kuota power-up berkurang persisten; refresh halaman tetap mempertahankan efek `50:50`, `2× Poin`, dan tambahan `+10 Detik`.
+- [x] Upaya memakai kuota habis, duplikat power-up pada soal yang sama, atau memanggil endpoint di Mode Klasik ditolak (`400`).
 
 ---
 
