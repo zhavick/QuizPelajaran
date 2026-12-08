@@ -180,6 +180,19 @@ public class Phase8PostgreSqlTests
             var umumPlay = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/play?subjectId={umumSubId}&chapterId=0&questionCount=30");
             Assert.Equal(30, umumPlay.GetProperty("questions").GetArrayLength());
 
+            // 3b. Verifikasi Fase G1 & G2 di PostgreSQL 16: Isolasi Siswa (403), Avatar Builder, & Pertemanan
+            var studentSocialDenied = await studentHttp.GetAsync("/quiz/api/social/avatar/catalog");
+            Assert.Equal(HttpStatusCode.Forbidden, studentSocialDenied.StatusCode);
+
+            var pgAvatarCatalog = await umumHttp.GetFromJsonAsync<JsonElement>("/quiz/api/social/avatar/catalog");
+            Assert.Equal(12, pgAvatarCatalog.GetProperty("presets").GetArrayLength());
+
+            var pgSaveAvatar = await umumHttp.PutAsJsonAsync("/quiz/api/social/avatar", new { presetId = "av_04" });
+            Assert.Equal(HttpStatusCode.OK, pgSaveAvatar.StatusCode);
+
+            var pgFriendsList = await umumHttp.GetFromJsonAsync<JsonElement>("/quiz/api/social/friends");
+            Assert.Equal(0, pgFriendsList.GetProperty("totalFriends").GetInt32());
+
             // 4. Admin login wajib username + password -> Database Stats (PostgreSQL) & Audit Trail Charts
             var admMissingUser = await http.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });
             Assert.Equal(HttpStatusCode.BadRequest, admMissingUser.StatusCode);
@@ -193,7 +206,7 @@ public class Phase8PostgreSqlTests
 
             var dbStats = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/database/stats");
             Assert.Equal("PostgreSQL", dbStats.GetProperty("engine").GetString());
-            Assert.Equal(10, dbStats.GetProperty("totalTables").GetInt32());
+            Assert.Equal(18, dbStats.GetProperty("totalTables").GetInt32());
             Assert.True(dbStats.GetProperty("totalRows").GetInt64() >= 2500);
             Assert.True(dbStats.GetProperty("totalSizeBytes").GetInt64() > 0);
 

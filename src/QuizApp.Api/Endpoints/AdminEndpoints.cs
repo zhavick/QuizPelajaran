@@ -154,8 +154,16 @@ public static class AdminEndpoints
             ("user_progress", "Gameplay", "Rekor bintang terbaik & ketuntasan per bab"),
             ("scores", "Gameplay", "Riwayat sesi bermain, skor & jawaban benar"),
             ("audit_logs", "Audit Trail", "Catatan aktivitas admin, pendaftaran & impor/ekspor"),
-            ("app_settings", "Konfigurasi", "Pengaturan aplikasi & hash password admin PBKDF2"),
-            ("user_graduations", "Pengelolaan User", "Riwayat laporan kelulusan & kenaikan kelas/jenjang")
+            ("app_settings", "Konfigurasi", "Pengaturan aplikasi, kebijakan Ilmu Umum, Duel Otak & admin"),
+            ("user_graduations", "Pengelolaan User", "Riwayat laporan kelulusan & kenaikan kelas/jenjang"),
+            ("friendships", "Gamifikasi & Sosial", "Daftar pertemanan & permintaan teman antar pengguna Duel"),
+            ("duel_matches", "Duel Otak", "Header pertandingan Duel Otak (Klasik/Taktis, Elo & hasil)"),
+            ("duel_rounds", "Duel Otak", "Ronde pertandingan, pilihan kategori & daftar soal per ronde"),
+            ("duel_question_states", "Duel Otak", "State timer server & kartu taktis aktif per soal per pemain"),
+            ("duel_answers", "Duel Otak", "Riwayat jawaban, skor, bonus kecepatan & power-up pemain Duel"),
+            ("duel_matchmaking_queue", "Duel Otak", "Antrean matchmaking lawan acak berbasis Elo Rating"),
+            ("duel_hall_of_fame_seasons", "Hall of Fame Duel", "Arsip legenda juara mingguan & bulanan Hall of Fame Duel"),
+            ("user_achievements", "Gamifikasi & Sosial", "Lencana prestasi & item Avatar Builder yang telah terbuka")
         };
 
         var counts = tableSpecs.Select(t => new
@@ -603,7 +611,7 @@ public static class AdminEndpoints
             SELECT q.id, q.subject_id, s.name AS subject_name, c.name AS level_name,
                    q.chapter_id, ch.semester, ch.semester_period, ch.title AS chapter_title,
                    q.type, q.question_text, q.image_url, q.options_json,
-                   q.answer_key, q.sample_answer, q.points
+                   q.answer_key, q.sample_answer, q.fun_fact, q.points
             FROM questions q
             JOIN chapters ch ON ch.id = q.chapter_id
             JOIN subjects s ON s.id = q.subject_id
@@ -646,6 +654,7 @@ public static class AdminEndpoints
                 options = opts,
                 answerKey = r.S("answer_key"),
                 sampleAnswer = r.SN("sample_answer"),
+                funFact = r.SN("fun_fact"),
                 points = r.I("points")
             };
         }));
@@ -667,8 +676,8 @@ public static class AdminEndpoints
         using var conn = db.Open();
         var id = conn.Insert(
             """
-            INSERT INTO questions (subject_id, chapter_id, type, question_text, image_url, options_json, answer_key, sample_answer, points)
-            VALUES (@subjectId, @chapterId, @type, @qText, @imageUrl, @optionsJson, @answerKey, @sampleAnswer, @points)
+            INSERT INTO questions (subject_id, chapter_id, type, question_text, image_url, options_json, answer_key, sample_answer, fun_fact, points)
+            VALUES (@subjectId, @chapterId, @type, @qText, @imageUrl, @optionsJson, @answerKey, @sampleAnswer, @funFact, @points)
             """,
             new
             {
@@ -680,6 +689,7 @@ public static class AdminEndpoints
                 optionsJson,
                 answerKey = (body.AnswerKey ?? "").Trim(),
                 sampleAnswer = string.IsNullOrWhiteSpace(body.SampleAnswer) ? null : body.SampleAnswer.Trim(),
+                funFact = string.IsNullOrWhiteSpace(body.FunFact) ? null : body.FunFact.Trim(),
                 points = body.Points ?? (body.Type == "essay" ? 150 : 100)
             });
 
@@ -708,7 +718,7 @@ public static class AdminEndpoints
             UPDATE questions
             SET subject_id=@subjectId, chapter_id=@chapterId, type=@type, question_text=@qText,
                 image_url=@imageUrl, options_json=@optionsJson, answer_key=@answerKey,
-                sample_answer=@sampleAnswer, points=@points
+                sample_answer=@sampleAnswer, fun_fact=@funFact, points=@points
             WHERE id=@id
             """,
             new
@@ -722,6 +732,7 @@ public static class AdminEndpoints
                 optionsJson,
                 answerKey = (body.AnswerKey ?? "").Trim(),
                 sampleAnswer = string.IsNullOrWhiteSpace(body.SampleAnswer) ? null : body.SampleAnswer.Trim(),
+                funFact = string.IsNullOrWhiteSpace(body.FunFact) ? null : body.FunFact.Trim(),
                 points = body.Points ?? (body.Type == "essay" ? 150 : 100)
             });
 

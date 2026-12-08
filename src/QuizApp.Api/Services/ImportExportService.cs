@@ -23,6 +23,7 @@ public sealed class ParsedImportRow
     public string[]? Options { get; set; }
     public string AnswerKey { get; set; } = "";
     public string? SampleAnswer { get; set; }
+    public string? FunFact { get; set; }
     public int Points { get; set; } = 100;
     public string? ImageRef { get; set; }
     public bool IsDuplicate { get; set; }
@@ -50,7 +51,7 @@ public sealed class ImportExportService
     {
         "id", "jenjang", "mata_pelajaran", "semester", "periode_semester", "bab",
         "tipe_soal", "pertanyaan", "opsi_a", "opsi_b", "opsi_c", "opsi_d",
-        "kunci_jawaban", "pembahasan", "poin", "gambar"
+        "kunci_jawaban", "pembahasan", "poin", "gambar", "fakta_ajaib"
     };
 
     private static readonly Regex ChapterNumRegex = new(@"bab\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -367,7 +368,7 @@ public sealed class ImportExportService
                         UPDATE questions
                         SET subject_id=@subjectId, chapter_id=@chapterId, type=@type, question_text=@questionText,
                             image_url=COALESCE(@finalImageUrl, image_url), options_json=@optionsJson,
-                            answer_key=@answerKey, sample_answer=@sampleAnswer, points=@points
+                            answer_key=@answerKey, sample_answer=@sampleAnswer, fun_fact=COALESCE(@funFact, fun_fact), points=@points
                         WHERE id=@id
                         """,
                         new
@@ -381,6 +382,7 @@ public sealed class ImportExportService
                             optionsJson,
                             answerKey = row.AnswerKey,
                             sampleAnswer = row.SampleAnswer,
+                            funFact = row.FunFact,
                             points = row.Points
                         }, tx);
                     updated++;
@@ -408,8 +410,8 @@ public sealed class ImportExportService
 
             conn.Exec(
                 """
-                INSERT INTO questions (subject_id, chapter_id, type, question_text, image_url, options_json, answer_key, sample_answer, points)
-                VALUES (@subjectId, @chapterId, @type, @questionText, @finalImageUrl, @optionsJson, @answerKey, @sampleAnswer, @points)
+                INSERT INTO questions (subject_id, chapter_id, type, question_text, image_url, options_json, answer_key, sample_answer, fun_fact, points)
+                VALUES (@subjectId, @chapterId, @type, @questionText, @finalImageUrl, @optionsJson, @answerKey, @sampleAnswer, @funFact, @points)
                 """,
                 new
                 {
@@ -421,6 +423,7 @@ public sealed class ImportExportService
                     optionsJson,
                     answerKey = row.AnswerKey,
                     sampleAnswer = row.SampleAnswer,
+                    funFact = row.FunFact,
                     points = row.Points
                 }, tx);
             inserted++;
@@ -438,7 +441,7 @@ public sealed class ImportExportService
             SELECT q.id, c.name AS jenjang, s.name AS mata_pelajaran,
                    ch.semester, ch.semester_period, ch.title AS bab,
                    q.type, q.question_text, q.options_json, q.answer_key,
-                   q.sample_answer, q.points, q.image_url
+                   q.sample_answer, q.fun_fact, q.points, q.image_url
             FROM questions q
             JOIN chapters ch ON ch.id = q.chapter_id
             JOIN subjects s ON s.id = q.subject_id
@@ -487,7 +490,8 @@ public sealed class ImportExportService
                 SanitizeFormula(displayKey),
                 SanitizeFormula(r.S("sample_answer")),
                 r.I("points").ToString(),
-                SanitizeFormula(r.S("image_url"))
+                SanitizeFormula(r.S("image_url")),
+                SanitizeFormula(r.S("fun_fact"))
             });
         }
 
@@ -733,6 +737,9 @@ public sealed class ImportExportService
         }
 
         row.SampleAnswer = Get("pembahasan") is { Length: > 0 } pb ? pb : null;
+        var ff = Get("fakta_ajaib");
+        if (string.IsNullOrEmpty(ff)) ff = Get("fun_fact");
+        row.FunFact = string.IsNullOrWhiteSpace(ff) ? null : ff;
 
         var poinStr = Get("poin");
         if (string.IsNullOrEmpty(poinStr))
@@ -880,9 +887,9 @@ public sealed class ImportExportService
 
     private static string[][] GetSampleRows() => new[]
     {
-        new[] { "", "SD", "Matematika SD", "1", "awal_tengah", "Bab 1: Penjumlahan dan Pengurangan", "PG", "Hasil dari 14 + 16 adalah...", "30", "28", "32", "26", "A", "14 + 16 = 30", "100", "" },
-        new[] { "", "SD", "IPA SD", "1", "awal_tengah", "Bab 1: Bagian Tubuh Tumbuhan", "BS", "Daun adalah tempat terjadinya fotosintesis.", "Benar", "Salah", "", "", "Benar", "Fotosintesis berlangsung di daun", "100", "" },
-        new[] { "", "SD", "Matematika SD", "2", "awal_tengah", "Bab 3: Pecahan Sederhana", "ESAI", "Berapakah bentuk desimal dari 1/2?", "", "", "", "", "0,5|0.5|1/2|setengah", "1/2 = 0,5", "150", "" }
+        new[] { "", "SD", "Matematika SD", "1", "awal_tengah", "Bab 1: Penjumlahan dan Pengurangan", "PG", "Hasil dari 14 + 16 adalah...", "30", "28", "32", "26", "A", "14 + 16 = 30", "100", "", "Penjumlahan bersifat komutatif: 14 + 16 sama dengan 16 + 14." },
+        new[] { "", "SD", "IPA SD", "1", "awal_tengah", "Bab 1: Bagian Tubuh Tumbuhan", "BS", "Daun adalah tempat terjadinya fotosintesis.", "Benar", "Salah", "", "", "Benar", "Fotosintesis berlangsung di daun", "100", "", "Klorofil di daun menyerap cahaya Matahari untuk menghasilkan glukosa dan oksigen." },
+        new[] { "", "SD", "Matematika SD", "2", "awal_tengah", "Bab 3: Pecahan Sederhana", "ESAI", "Berapakah bentuk desimal dari 1/2?", "", "", "", "", "0,5|0.5|1/2|setengah", "1/2 = 0,5", "150", "", "1/2 merupakan pecahan paling umum dalam pengukuran sehari-hari." }
     };
 
     private void PurgeOldPreviews()

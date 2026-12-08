@@ -416,11 +416,11 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         var ovAdmin = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/overview");
         var dbStats = ovAdmin.GetProperty("databaseStats");
         Assert.Equal("SQLite", dbStats.GetProperty("engine").GetString());
-        Assert.Equal(10, dbStats.GetProperty("totalTables").GetInt32());
-        Assert.Equal(10, dbStats.GetProperty("tables").GetArrayLength());
+        Assert.Equal(18, dbStats.GetProperty("totalTables").GetInt32());
+        Assert.Equal(18, dbStats.GetProperty("tables").GetArrayLength());
         Assert.True(dbStats.GetProperty("totalRows").GetInt64() > 0);
         var dbStatsStandalone = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/database/stats");
-        Assert.Equal(10, dbStatsStandalone.GetProperty("totalTables").GetInt32());
+        Assert.Equal(18, dbStatsStandalone.GetProperty("totalTables").GetInt32());
 
         // 12g. Halaman HTML Admin memiliki ke-6 modul navigasi, chart audit, DB stats, TabPage Master Data & pagination universal
         var adminPageHtml = await _http.GetStringAsync("/quiz/admin/");

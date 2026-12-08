@@ -89,6 +89,37 @@ public static class AuthHelper
         return (user, null);
     }
 
+    /// <summary>
+    /// Guard isolasi ketat Duel Otak & Sosial:
+    /// Wajib login, duel_enabled == true, dan hanya akun UMUM yang diizinkan selama duel_allow_students == false.
+    /// </summary>
+    public static (Dictionary<string, object?>? User, IResult? Error) RequireDuelEligible(
+        HttpRequest req,
+        Db db,
+        TokenService tokens)
+    {
+        var (user, err) = RequireStudent(req, db, tokens, requireCompletedProfile: false);
+        if (err != null) return (null, err);
+
+        if (!AppSettingsService.GetBool(db, "duel_enabled", true))
+            return (null, Results.Json(new
+            {
+                error = "Fitur Arena Duel Otak sedang dinonaktifkan oleh Admin.",
+                code = "DUEL_DISABLED"
+            }, statusCode: 403));
+
+        var level = user!.S("education_level");
+        var allowStudents = AppSettingsService.GetBool(db, "duel_allow_students", false);
+        if (!LevelRules.IsGeneralLevel(level) && !allowStudents)
+            return (null, Results.Json(new
+            {
+                error = "Fitur Duel Otak & Sosial khusus untuk pengguna terdaftar mode Ilmu Umum (UMUM). Mode belajar siswa tetap terisolasi demi fokus belajar.",
+                code = "DUEL_NOT_ALLOWED"
+            }, statusCode: 403));
+
+        return (user, null);
+    }
+
     public static IResult? RequireAdmin(HttpRequest req, TokenService tokens)
     {
         var rawToken = ExtractToken(req);
@@ -106,6 +137,13 @@ public static class AuthHelper
         var proTier = row.TryGetValue("pro_tier", out var pt) && pt != null && !string.IsNullOrWhiteSpace(pt.ToString())
             ? pt.ToString()!
             : "Beginner Pro";
+        var avatarId = row.TryGetValue("avatar_id", out var av) && av != null && !string.IsNullOrWhiteSpace(av.ToString())
+            ? av.ToString()!
+            : "av_01";
+        var avatarConfig = AvatarBuilderService.ParseOrDefault(avatarId, row.SN("avatar_config_json"));
+        var duelRating = row.TryGetValue("duel_rating", out var dr) && dr != null ? Convert.ToInt32(dr) : 1000;
+        var peakRating = row.TryGetValue("peak_duel_rating", out var pr) && pr != null ? Convert.ToInt32(pr) : duelRating;
+        var duelLevel = Math.Max(1, row.TryGetValue("duel_level", out var dl) && dl != null ? Convert.ToInt32(dl) : 1);
 
         return new StudentProfileDto(
             Id: row.L("id"),
@@ -118,7 +156,19 @@ public static class AuthHelper
             HomeroomTeacher: row.SN("homeroom_teacher"),
             ProfileCompleted: row.I("profile_completed") == 1,
             Lives: lives,
-            ProTier: proTier);
+            ProTier: proTier,
+            AvatarId: avatarId,
+            AvatarConfig: avatarConfig,
+            FriendCode: row.SN("friend_code"),
+            DuelRating: duelRating,
+            PeakDuelRating: peakRating,
+            DuelDivision: AvatarBuilderService.GetDivision(duelRating),
+            DuelXp: row.I("duel_xp"),
+            DuelLevel: duelLevel,
+            DuelWins: row.I("duel_wins"),
+            DuelLosses: row.I("duel_losses"),
+            DuelDraws: row.I("duel_draws"),
+            DuelStreak: row.I("duel_streak"));
     }
 
     public static StudentProfileDto LoadProfileDto(DbConnection conn, long userId, DateTime nowUtc)

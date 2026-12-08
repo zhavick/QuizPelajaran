@@ -31,7 +31,8 @@ public sealed record QuestionUpsertRequest(
     string[]? Options,
     string AnswerKey,
     string? SampleAnswer,
-    int? Points);
+    int? Points,
+    string? FunFact = null);
 
 public sealed record ImportCommitRequest(
     string PreviewId,

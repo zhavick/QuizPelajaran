@@ -118,6 +118,7 @@ LifeEndpoints.Map(app);
 CurriculumEndpoints.Map(app);
 PlayEndpoints.Map(app);
 HallOfFameEndpoints.Map(app);
+SocialEndpoints.Map(app);
 AdminEndpoints.Map(app);
 
 // Health check & status fondasi database

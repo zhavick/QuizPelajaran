@@ -66,16 +66,18 @@ public static class AuthEndpoints
         var now = clock.UtcNow;
         var nowStr = LifeService.Format(now);
         var hash = PasswordHasher.Hash(password);
+        var friendCode = AvatarBuilderService.GenerateUniqueFriendCode(conn);
+        var defaultAvatarCfg = AvatarBuilderService.SerializeConfig(AvatarBuilderService.GetPresetConfig("av_01"));
 
         long userId;
         try
         {
             userId = conn.Insert(
                 """
-                INSERT INTO users (full_name, phone, email, password_hash, education_level, school_name, grade_level, profile_completed, lives, lives_updated_at, created_at)
-                VALUES (@fullName, @phone, @email, @hash, @level, @schoolName, @gradeLevel, @profileCompleted, 5, @nowStr, @nowStr)
+                INSERT INTO users (full_name, phone, email, password_hash, education_level, school_name, grade_level, profile_completed, avatar_id, avatar_config_json, friend_code, lives, lives_updated_at, created_at)
+                VALUES (@fullName, @phone, @email, @hash, @level, @schoolName, @gradeLevel, @profileCompleted, 'av_01', @defaultAvatarCfg, @friendCode, 5, @nowStr, @nowStr)
                 """,
-                new { fullName, phone, email, hash, level, schoolName, gradeLevel, profileCompleted, nowStr });
+                new { fullName, phone, email, hash, level, schoolName, gradeLevel, profileCompleted, defaultAvatarCfg, friendCode, nowStr });
         }
         catch (Exception ex) when (Db.IsConstraintViolation(ex))
         {

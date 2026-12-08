@@ -72,9 +72,9 @@
    * Tambahkan field opsional `FunFact` pada `QuestionUpsertRequest`, CRUD Bank Soal, dan kolom opsional `fakta_ajaib` pada template/impor/ekspor CSV & Excel.
 
 ### Checklist Selesai Fase G1
-- [ ] `Schema.Ensure` sukses idempoten membuat 18 tabel (10 lama + 8 baru) di **PostgreSQL 16** dan **SQLite**.
-- [ ] Foreign key `duel_answers.user_id` mendukung `NULL` (Bot) tanpa error `23503`.
-- [ ] Seluruh 62 pengujian eksisting (`Phase1`–`Phase8`) tetap lulus tanpa regresi.
+- [x] `Schema.Ensure` sukses idempoten membuat 18 tabel (10 lama + 8 baru) di **PostgreSQL 16** dan **SQLite**.
+- [x] Foreign key `duel_answers.user_id` mendukung `NULL` (Bot) tanpa error `23503`.
+- [x] Seluruh 62 pengujian eksisting (`Phase1`–`Phase8`) tetap lulus tanpa regresi.
 
 ---
 
@@ -112,9 +112,9 @@
    * `POST /quiz/api/social/friends/request`, `POST /quiz/api/social/friends/{id}/accept`, `/decline`, `DELETE /quiz/api/social/friends/{id}`.
 
 ### Checklist Selesai Fase G2
-- [ ] Akun siswa `SD`/`SMP`/`SMA` ditolak `403 Forbidden` saat memanggil API avatar/sosial/duel (ketika `duel_allow_students = false`).
-- [ ] User `UMUM` dapat merakit avatar modular (6 layer), memakai preset/acak, dan ditolak bila mencoba memakai bingkai/aksesoris yang belum terbuka.
-- [ ] Pertemanan, kode teman unik, dan rekor *Head-to-Head* terhitung akurat.
+- [x] Akun siswa `SD`/`SMP`/`SMA` ditolak `403 Forbidden` saat memanggil API avatar/sosial/duel (ketika `duel_allow_students = false`).
+- [x] User `UMUM` dapat merakit avatar modular (6 layer), memakai preset/acak, dan ditolak bila mencoba memakai bingkai/aksesoris yang belum terbuka.
+- [x] Pertemanan, kode teman unik, dan rekor *Head-to-Head* terhitung akurat.
 
 ---
 
