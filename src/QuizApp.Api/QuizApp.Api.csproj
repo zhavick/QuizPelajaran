@@ -22,6 +22,7 @@
     <Content Include="Data\seed_sd_tambahan.csv" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Data\seed_ilmu_umum.csv" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Data\seed_ilmu_umum_cerdas_cermat.csv" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Data\seed_kontemporer_500.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

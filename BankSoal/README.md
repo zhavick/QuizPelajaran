@@ -44,7 +44,10 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
 7. **`bank_soal_ilmu_umum_cerdas_cermat_277_soal.csv`**
    - Paket tambahan **277 Soal Pengetahuan Umum Cerdas Cermat** (diimpor & diverifikasi faktanya dari referensi Mamikos, 13 Bab / Topik, 100% Pilihan Ganda 4 opsi A–D + pembahasan singkat, otomatis ter-seed ke kategori **`Cerdas Cermat Pengetahuan Umum`** pada jenjang `UMUM`).
 
-8. **`template_kosong_bank_soal.csv`**
+8. **`bank_soal_kontemporer_semua_kategori_500_soal.csv`**
+   - Paket **500 Soal Kontemporer & Teori Klasik Era Modern** untuk seluruh 4 jenjang/kategori pelajaran (**SD: 100**, **SMP: 120**, **SMA: 120**, **UMUM: 160**), mengangkat kasus aktual (AI, keamanan siber, transisi energi, baterai EV, iklim, ekonomi digital, geopolitik maritim) dan teori klasik yang kembali relevan saat ini (Teorema Bayes, Jevons Paradox, Efek Fotolistrik, Hukum Kepler, Le Chatelier, Smoot-Hawley, Goodhart's Law, dll.).
+
+9. **`template_kosong_bank_soal.csv`**
    - File template kosong dengan baris header baku yang dapat diedit oleh Bapak/Ibu Guru untuk membuat bank soal baru.
 
 ---

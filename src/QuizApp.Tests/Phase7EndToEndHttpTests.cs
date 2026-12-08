@@ -269,8 +269,8 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
             currentNext = nextFinJson.GetProperty("nextChapter");
         }
 
-        // Total 3 bab tersisa (Bab 4, Bab 1, Bab 2) berhasil ditempuh, dan setelah semua tuntas nextChapter harus null
-        Assert.Equal(3, safetySteps);
+        // Total 5 bab tersisa (Bab 4, Bab 6, Bab 1, Bab 2, Bab 5) berhasil ditempuh, dan setelah semua tuntas nextChapter harus null
+        Assert.Equal(5, safetySteps);
         Assert.Equal(JsonValueKind.Null, currentNext.ValueKind);
 
         // Jika siswa mengulang Bab 3 saat seluruh bab Matematika SD sudah selesai, nextChapter tetap null (tombol tidak tampil)
@@ -477,19 +477,38 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         foreach (var us in umumSubjects.EnumerateArray())
         {
             var isCerdasCermat = us.GetProperty("name").GetString() == "Cerdas Cermat Pengetahuan Umum";
-            Assert.Equal(isCerdasCermat ? 13 : 10, us.GetProperty("totalChapters").GetInt32());
+            Assert.Equal(isCerdasCermat ? 14 : 11, us.GetProperty("totalChapters").GetInt32());
         }
-        // Verifikasi 6 kategori x 200 soal + Cerdas Cermat Pengetahuan Umum 277 soal (1.477 soal total Ilmu Umum)
+        // Verifikasi total soal Ilmu Umum (1.200 + 277 Cerdas Cermat + 160 Kontemporer = 1.637) serta peningkatan SMP & SMA (+120 masing-masing)
         var adminUmumSubjects = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/subjects");
+        var expectedUmumCounts = new Dictionary<string, int>
+        {
+            ["Literasi Digital, AI & Teknologi"] = 230,
+            ["Pengetahuan Umum Nusantara & Dunia"] = 225,
+            ["Sains Populer & Antariksa"] = 225,
+            ["Sejarah & Geografi Dunia"] = 225,
+            ["Logika, Numerasi & Penalaran (TPA)"] = 225,
+            ["Wawasan Kebangsaan & Kewarganegaraan (TWK)"] = 215,
+            ["Cerdas Cermat Pengetahuan Umum"] = 292
+        };
         var umumCountCheck = adminUmumSubjects.EnumerateArray()
             .Where(s => s.GetProperty("categoryName").GetString() == "UMUM")
             .ToList();
         Assert.Equal(7, umumCountCheck.Count);
         foreach (var s in umumCountCheck)
         {
-            var expectedCount = s.GetProperty("name").GetString() == "Cerdas Cermat Pengetahuan Umum" ? 277 : 200;
-            Assert.Equal(expectedCount, s.GetProperty("questionCount").GetInt32());
+            var subName = s.GetProperty("name").GetString()!;
+            Assert.Equal(expectedUmumCounts[subName], s.GetProperty("questionCount").GetInt32());
         }
+        var smpTotalQ = adminUmumSubjects.EnumerateArray()
+            .Where(s => s.GetProperty("categoryName").GetString() == "SMP")
+            .Sum(s => s.GetProperty("questionCount").GetInt32());
+        var smaTotalQ = adminUmumSubjects.EnumerateArray()
+            .Where(s => s.GetProperty("categoryName").GetString() == "SMA")
+            .Sum(s => s.GetProperty("questionCount").GetInt32());
+        Assert.True(smpTotalQ >= 192, $"Total soal SMP harus >= 192 (72 + 120), aktual: {smpTotalQ}");
+        Assert.True(smaTotalQ >= 192, $"Total soal SMA harus >= 192 (72 + 120), aktual: {smaTotalQ}");
+
         Assert.True(umumDash.GetProperty("rules").GetProperty("items").GetArrayLength() >= 3);
         Assert.Equal(30, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("questionCount").GetInt32());
         Assert.False(umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("showTopics").GetBoolean());
@@ -502,7 +521,7 @@ public class Phase7EndToEndHttpTests : IAsyncLifetime
         Assert.Equal(98, umumDash.GetProperty("rules").GetProperty("umumPolicy").GetProperty("expertThresholdPercent").GetInt32());
         Assert.Equal("Beginner Pro", umumDash.GetProperty("proTier").GetProperty("currentTier").GetString());
         Assert.Equal("Advance Pro", umumDash.GetProperty("proTier").GetProperty("nextTier").GetString());
-        Assert.Equal(1477, umumDash.GetProperty("proTier").GetProperty("totalUmumQuestions").GetInt64());
+        Assert.Equal(1637, umumDash.GetProperty("proTier").GetProperty("totalUmumQuestions").GetInt64());
         Assert.Equal(0, umumDash.GetProperty("userStats").GetProperty("totalPlays").GetInt64());
 
         // 13b. Mode 1 Topik Umum (showTopics = false): user pilih 30 (1x), 50 (2x), dan 70 (3x) soal PG acak penuh dari kategori!
