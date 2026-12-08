@@ -38,7 +38,13 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
 5. **`bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv`**
    - Berisi **160 butir soal lengkap** (8 Bab x 20 Soal per Bab) untuk Fiqih & Bahasa Indonesia Kelas 1.
 
-6. **`template_kosong_bank_soal.csv`**
+6. **`bank_soal_ilmu_umum_1200_soal.csv`**
+   - Bank Soal **Ilmu Umum Profesional** (6 kategori × 200 soal = **1.200 soal PG** dewasa/profesional).
+
+7. **`bank_soal_ilmu_umum_cerdas_cermat_277_soal.csv`**
+   - Paket tambahan **277 Soal Pengetahuan Umum Cerdas Cermat** (diimpor & diverifikasi faktanya dari referensi Mamikos, 13 Bab / Topik, 100% Pilihan Ganda 4 opsi A–D + pembahasan singkat, otomatis ter-seed ke kategori **`Cerdas Cermat Pengetahuan Umum`** pada jenjang `UMUM`).
+
+8. **`template_kosong_bank_soal.csv`**
    - File template kosong dengan baris header baku yang dapat diedit oleh Bapak/Ibu Guru untuk membuat bank soal baru.
 
 ---
