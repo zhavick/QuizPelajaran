@@ -38,7 +38,7 @@ DatabaseSeeder.Seed(db);
 var imageService = new ImageService(uploadsDir);
 var importExportService = new ImportExportService();
 
-// Auto-seed kurikulum SD Kelas 1–3, paket tambahan, Ilmu Umum (+ Cerdas Cermat 277), & Paket 500 Soal Kontemporer (SD/SMP/SMA/UMUM) secara idempoten
+// Auto-seed kurikulum SD Kelas 1–3, paket tambahan, & Ilmu Umum (1.200 + 277 Cerdas Cermat + 500 Kontemporer = 1.977 soal PG UMUM siap Duel) secara idempoten
 foreach (var seedFile in new[] { "seed_sd_kelas_1_3.csv", "seed_sd_tambahan.csv", "seed_ilmu_umum.csv", "seed_ilmu_umum_cerdas_cermat.csv", "seed_kontemporer_500.csv" })
 {
     var csvPath = Path.Combine(contentRoot, "Data", seedFile);
