@@ -34,7 +34,7 @@
       <div class="topbar-brand">
         <span class="brand-dot"></span>
         <strong id="brand-app-name">QuizApp Admin</strong>
-        <span class="badge">6 Modul</span>
+        <span class="badge">7 Modul</span>
       </div>
       <nav class="topbar-nav">
         <button class="nav-btn active" data-tab="overview">Ringkasan</button>
@@ -44,8 +44,10 @@
         <button class="nav-btn" data-tab="import">4. Import &amp; Export</button>
         <button class="nav-btn" data-tab="master">5. Master Data Quiz</button>
         <button class="nav-btn" data-tab="questions">6. Bank Soal</button>
+        <button class="nav-btn" data-tab="duels">7. Duel &amp; HoF</button>
       </nav>
       <div class="topbar-actions">
+        <a href="/duel/" target="_blank" class="btn btn-outline btn-sm">&#9876; Arena Duel</a>
         <a href="/quiz/" target="_blank" class="btn btn-outline btn-sm">Buka Game</a>
         <button id="btn-admin-logout" class="btn btn-danger btn-sm">Keluar</button>
       </div>
@@ -94,14 +96,18 @@
           </button>
           <button type="button" class="module-tile" data-goto="questions">
             <strong>6. Bank Soal Data Quiz</strong>
-            <span>Tambah/edit soal PG, Benar-Salah, Esai, galeri gambar, &amp; auto-optimize.</span>
+            <span>Tambah/edit soal PG, Benar-Salah, Esai, Fakta Ajaib, galeri gambar, &amp; auto-optimize.</span>
+          </button>
+          <button type="button" class="module-tile" data-goto="duels">
+            <strong>7. Duel Otak &amp; Hall of Fame</strong>
+            <span>Pantau pertandingan Duel, picu arsip juara musiman Hall of Fame, &amp; moderasi rating Elo.</span>
           </button>
         </div>
 
         <!-- Statistik Modul Database -->
         <div class="card">
           <div class="section-head" style="margin-bottom:10px;">
-            <h3 style="margin:0;">Statistik Modul Database (SQLite)</h3>
+            <h3 style="margin:0;">Statistik Modul Database (18 Tabel PostgreSQL / SQLite)</h3>
             <span id="db-file-badge" class="pill pill-info">quiz.db</span>
           </div>
           <div class="db-kpi-grid">
@@ -282,6 +288,7 @@
               <option value="QUESTIONS">QUESTIONS (Bank Soal)</option>
               <option value="IMPORT_EXPORT">IMPORT_EXPORT</option>
               <option value="CONFIG">CONFIG (Konfigurasi)</option>
+              <option value="DUEL">DUEL (Duel Otak &amp; HoF)</option>
               <option value="AUDIT">AUDIT</option>
             </select>
             <select id="filter-audit-action">
@@ -299,6 +306,8 @@
               <option value="RESET_LIVES">RESET_LIVES</option>
               <option value="RESET_PASSWORD">RESET_PASSWORD</option>
               <option value="RESET_SCORES">RESET_SCORES</option>
+              <option value="RESET_DUEL_RATING">RESET_DUEL_RATING</option>
+              <option value="ARCHIVE_HOF">ARCHIVE_HOF</option>
               <option value="CHANGE_PASSWORD">CHANGE_PASSWORD</option>
             </select>
             <input type="text" id="filter-audit-search" placeholder="Cari ringkasan / aktor...">
@@ -465,6 +474,63 @@
                   <select id="cfg-umum_deduct_life_on_wrong">
                     <option value="true">Ya — Kurangi 1 Nyawa</option>
                     <option value="false">Tidak — Mode Ujian Berwaktu Murni</option>
+                  </select>
+                </div>
+              </div>
+
+              <hr>
+              <h3 style="margin-bottom:4px;">Kebijakan Gamifikasi &amp; Duel Otak (Fase G1–G8)</h3>
+              <p class="muted" style="font-size:12.5px;margin-bottom:8px;">Kendali penuh aktivasi Duel Otak, isolasi siswa sekolah, Mode Taktis, batas anti-win-trading, dan arsip Hall of Fame Duel.</p>
+              <div class="inline-3">
+                <div>
+                  <label>Aktifkan Arena Duel Otak</label>
+                  <select id="cfg-duel_enabled">
+                    <option value="true">Aktif</option>
+                    <option value="false">Nonaktif</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Izinkan Siswa SD/SMP/SMA Ikut Duel</label>
+                  <select id="cfg-duel_allow_students">
+                    <option value="false">False — Khusus UMUM (Isolasi Siswa)</option>
+                    <option value="true">True — Izinkan Semua Jenjang</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Aktifkan Mode Taktis (Power-Ups)</label>
+                  <select id="cfg-duel_tactical_enabled">
+                    <option value="true">Aktif</option>
+                    <option value="false">Nonaktif (Klasik Saja)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="inline-3">
+                <div><label>Jumlah Ronde per Duel</label><input type="number" id="cfg-duel_rounds_count" min="2" max="12" value="6"></div>
+                <div><label>Soal PG per Ronde</label><input type="number" id="cfg-duel_questions_per_round" min="1" max="5" value="3"></div>
+                <div><label>Batas Waktu per Soal (Detik)</label><input type="number" id="cfg-duel_seconds_per_question" min="10" max="120" value="20"></div>
+              </div>
+              <div class="inline-3">
+                <div><label>Batas Kedaluwarsa Giliran (Jam)</label><input type="number" id="cfg-duel_turn_timeout_hours" min="1" max="168" value="48"></div>
+                <div><label>Tunggu Fallback Bot AI (Detik)</label><input type="number" id="cfg-duel_bot_wait_seconds" min="3" max="120" value="12"></div>
+                <div><label>Maks. Duel Aktif Bersamaan</label><input type="number" id="cfg-duel_max_active_matches" min="1" max="30" value="5"></div>
+              </div>
+              <div class="inline-3">
+                <div><label>Cap Friendly Ranked / Hari</label><input type="number" id="cfg-duel_friendly_ranked_daily_cap" min="0" max="20" value="3"></div>
+                <div><label>Batas Atas Elo vs Bot AI</label><input type="number" id="cfg-duel_bot_elo_cap" min="1000" max="3000" value="1200"></div>
+                <div>
+                  <label>Arsip Otomatis Hall of Fame Duel</label>
+                  <select id="cfg-duel_hof_archive_enabled">
+                    <option value="true">Aktif (Mingguan &amp; Bulanan)</option>
+                    <option value="false">Nonaktif</option>
+                  </select>
+                </div>
+              </div>
+              <div class="inline-2">
+                <div>
+                  <label>Tampilkan Fakta Ajaib untuk Siswa Sekolah</label>
+                  <select id="cfg-show_fun_fact_students">
+                    <option value="false">Tidak — Khusus Duel Otak UMUM</option>
+                    <option value="true">Ya — Tampilkan Juga pada Siswa</option>
                   </select>
                 </div>
               </div>
@@ -751,6 +817,10 @@
               <div><label>Pembahasan / Contoh Jawaban</label><input type="text" id="q-sample"></div>
               <div><label>Poin</label><input type="number" id="q-points" value="100" min="10"></div>
             </div>
+            <div>
+              <label>💡 Fakta Ajaib (Fun Fact — Tampil Setelah Menjawab di Duel Otak)</label>
+              <textarea id="q-fun-fact" rows="2" placeholder="Opsional: fakta edukatif singkat terkait soal (jika kosong akan fallback ke Pembahasan)."></textarea>
+            </div>
             <div class="upload-row">
               <div style="flex:1;min-width:220px;">
                 <label>Unggah Gambar Baru (Auto-Optimize ke .jpg maks 600px untuk iPad 1)</label>
@@ -792,11 +862,82 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>ID</th><th>Jenjang / Mapel / Bab</th><th>Tipe</th><th>Pertanyaan</th><th>Gambar</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>ID</th><th>Jenjang / Mapel / Bab</th><th>Tipe</th><th>Pertanyaan &amp; Fakta Ajaib</th><th>Gambar</th><th>Aksi</th></tr></thead>
               <tbody id="tbody-questions"></tbody>
             </table>
           </div>
           <div id="pg-questions" class="pagination-bar"></div>
+        </div>
+      </section>
+
+      <!-- MODUL 7: MONITORING DUEL OTAK & MODERASI HALL OF FAME DUEL (FASE G8) -->
+      <section id="tab-duels" class="tab-panel hidden">
+        <div class="section-head">
+          <h2>7. Monitoring Duel Otak &amp; Moderasi Hall of Fame Duel</h2>
+          <button type="button" id="btn-duels-refresh" class="btn btn-outline btn-sm">↻ Muat Ulang</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Pertandingan</div><div class="stat-val" id="dst-total">0</div></div>
+          <div class="stat-card"><div class="stat-label">Duel Aktif</div><div class="stat-val" id="dst-active">0</div></div>
+          <div class="stat-card"><div class="stat-label">Duel Selesai</div><div class="stat-val" id="dst-finished">0</div></div>
+          <div class="stat-card"><div class="stat-label">Klasik / Taktis</div><div class="stat-val" id="dst-modes">0 / 0</div></div>
+          <div class="stat-card"><div class="stat-label">Manusia / Bot AI</div><div class="stat-val" id="dst-types">0 / 0</div></div>
+          <div class="stat-card"><div class="stat-label">Antrean Quick Match</div><div class="stat-val" id="dst-queue">0</div></div>
+          <div class="stat-card"><div class="stat-label">Arsip Juara HoF</div><div class="stat-val" id="dst-hof">0</div></div>
+          <div class="stat-card"><div class="stat-label">Soal + Fakta Ajaib</div><div class="stat-val" id="dst-funfact">0</div></div>
+        </div>
+
+        <div class="card">
+          <h3>🏅 Arsip Legenda Musiman Hall of Fame Duel (Pemicu Manual)</h3>
+          <p class="muted">Menyimpan Top 3 kategori <em>Grandmaster Elo, Raja Klasik, Raja Taktis, &amp; Streak</em> secara idempoten ke <code>duel_hall_of_fame_seasons</code> dan otomatis membuka lencana <strong>SEASON_CHAMPION</strong> bagi para juara (tercatat di Audit Trail).</p>
+          <form id="form-duel-hof-snapshot" class="filter-bar">
+            <select id="hof-snap-period">
+              <option value="monthly">Arsip Bulanan (monthly)</option>
+              <option value="weekly">Arsip Mingguan (weekly)</option>
+            </select>
+            <input type="text" id="hof-snap-key" placeholder="Opsional seasonKey (misal 2026-12 atau 2026-W50)">
+            <button type="submit" class="btn btn-primary btn-sm">🏆 Arsipkan Juara Musiman Sekarang</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>⚔️ Daftar Pertandingan Duel Otak</h3>
+          <div class="filter-bar">
+            <select id="filter-duel-status">
+              <option value="">Semua Status</option>
+              <option value="in_progress">Berlangsung (in_progress)</option>
+              <option value="waiting_accept">Menunggu (waiting_accept)</option>
+              <option value="finished">Selesai (finished)</option>
+              <option value="declined">Ditolak (declined)</option>
+              <option value="expired">Kadaluarsa (expired)</option>
+            </select>
+            <select id="filter-duel-mode">
+              <option value="">Semua Mode</option>
+              <option value="classic">Klasik</option>
+              <option value="tactical">Taktis</option>
+            </select>
+            <input type="text" id="filter-duel-search" placeholder="Cari nama pemain / bot...">
+            <button type="button" id="btn-filter-duels" class="btn btn-primary btn-sm">Filter</button>
+            <span id="duels-total-pill" class="pill pill-info" style="margin-left:auto;">0 duel</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Mode &amp; Tipe</th>
+                  <th>Pemain 1 vs Pemain 2</th>
+                  <th>Skor &amp; Ronde</th>
+                  <th>Delta Elo</th>
+                  <th>Status</th>
+                  <th>Waktu (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-duels"></tbody>
+            </table>
+          </div>
+          <div id="pg-duels" class="pagination-bar"></div>
         </div>
       </section>
     </main>

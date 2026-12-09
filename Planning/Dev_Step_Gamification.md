@@ -292,9 +292,9 @@
    * Salin `friend_code`, cari teman, indikator online real-time, rekor *Head-to-Head*, tombol *Tantang*, dan galeri lencana terbuka/terkunci.
 
 ### Checklist Selesai Fase G7
-- [ ] Avatar Builder SVG dapat merakit, mengacak, dan menyimpan avatar yang langsung tampil seragam di Lobby, Arena Duel, Teman, dan Hall of Fame Duel.
-- [ ] Seluruh tab Hall of Fame Duel (5 kategori × 3 periode + Arsip Musiman + Podium 1–3) tampil responsif di HP dan Desktop tanpa CDN luar.
-- [ ] Halaman siswa `/quiz/` untuk akun `SD`/`SMP`/`SMA` tetap bersih dan lulus `Phase5LegacyClientAuditTests`.
+- [x] Avatar Builder SVG dapat merakit, mengacak, dan menyimpan avatar yang langsung tampil seragam di Lobby, Arena Duel, Teman, dan Hall of Fame Duel.
+- [x] Seluruh tab Hall of Fame Duel (5 kategori × 3 periode + Arsip Musiman + Podium 1–3) tampil responsif di HP dan Desktop tanpa CDN luar.
+- [x] Halaman siswa `/quiz/` untuk akun `SD`/`SMP`/`SMA` tetap bersih dan lulus `Phase5LegacyClientAuditTests`.
 
 ---
 
@@ -317,8 +317,8 @@
    * Perbarui `BuildDatabaseStats` menampilkan seluruh **18 tabel** PostgreSQL/SQLite.
 
 ### Checklist Selesai Fase G8
-- [ ] Admin dapat mengatur seluruh kebijakan Duel, mengelola `fun_fact`, memicu arsip Hall of Fame Duel, dan memoderasi rating (tercatat di Audit Trail).
-- [ ] Ringkasan Database Admin menampilkan seluruh 18 tabel dengan akurat.
+- [x] Admin dapat mengatur seluruh kebijakan Duel, mengelola `fun_fact`, memicu arsip Hall of Fame Duel, dan memoderasi rating (tercatat di Audit Trail).
+- [x] Ringkasan Database Admin menampilkan seluruh 18 tabel dengan akurat.
 
 ---
 

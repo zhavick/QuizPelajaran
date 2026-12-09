@@ -279,6 +279,14 @@ public class Phase8PostgreSqlTests
 
             var usersList = await adminHttp.GetAsync("/quiz/api/admin/users");
             Assert.Equal(HttpStatusCode.OK, usersList.StatusCode);
+
+            // 4b. Verifikasi Fase G8 di PostgreSQL 16: Admin Duel Stats, Daftar Duel, & Snapshot Hall of Fame Duel
+            var pgDuelStats = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/duels/stats");
+            Assert.True(pgDuelStats.GetProperty("totalMatches").GetInt64() >= 1);
+            var pgDuelList = await adminHttp.GetFromJsonAsync<JsonElement>("/quiz/api/admin/duels?page=1&pageSize=10");
+            Assert.True(pgDuelList.GetProperty("total").GetInt64() >= 1);
+            var pgSnap = await adminHttp.PostAsJsonAsync("/quiz/api/admin/duels/hall-of-fame/snapshot", new { periodType = "monthly", seasonKey = "2026-12" });
+            Assert.Equal(HttpStatusCode.OK, pgSnap.StatusCode);
         }
         finally
         {

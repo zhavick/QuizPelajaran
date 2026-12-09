@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <title>Duel Otak — QuizPelajaran</title>
+  <link rel="manifest" href="/duel/manifest.json">
+  <link rel="stylesheet" href="/duel/duel.css?v=20261209">
+</head>
+<body>
+  <div id="duel-toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- ==================== 1. GERBANG AUTENTIKASI WAJIB (UMUM) ==================== -->
+  <section id="duel-auth-view" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-logo">⚔️ ARENA DUEL OTAK • PWA</div>
+      <h1 id="auth-app-title">Masuk ke Arena Duel Otak</h1>
+      <p class="muted">Khusus akun <strong>Ilmu Umum (UMUM)</strong>. Akun dan sesi login terhubung otomatis dengan halaman utama <code>/quiz/</code>.</p>
+
+      <div id="auth-student-notice" class="alert-banner alert-warn hidden">
+        Akun kamu terdaftar pada mode belajar siswa sekolah (SD/SMP/SMA). Demi fokus belajar, mode Duel Otak dipisahkan dari halaman sekolah.
+        <div style="margin-top:10px;">
+          <a href="/quiz/" class="btn btn-primary btn-sm">« Kembali ke Belajar Sekolah (/quiz/)</a>
+          <button type="button" id="btn-auth-switch-account" class="btn btn-outline btn-sm">Ganti Akun UMUM</button>
+        </div>
+      </div>
+
+      <div id="auth-error" class="alert-banner alert-error hidden"></div>
+
+      <div class="tablist" role="tablist" aria-label="Pilihan Autentikasi">
+        <button type="button" role="tab" id="tab-auth-login" aria-selected="true" data-auth-tab="login">Masuk Akun</button>
+        <button type="button" role="tab" id="tab-auth-reg" aria-selected="false" data-auth-tab="register">Daftar Akun UMUM</button>
+      </div>
+
+      <form id="form-duel-login">
+        <div class="form-field">
+          <label for="dl-identifier">Email atau Nomor Telepon</label>
+          <input type="text" id="dl-identifier" autocomplete="username" placeholder="nama@email.com atau 0812..." required>
+        </div>
+        <div class="form-field">
+          <label for="dl-password">Password</label>
+          <input type="password" id="dl-password" autocomplete="current-password" placeholder="Masukkan password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">⚔️ Masuk Arena Duel Otak</button>
+      </form>
+
+      <form id="form-duel-register" class="hidden">
+        <div class="form-field">
+          <label for="dr-name">Nama Lengkap</label>
+          <input type="text" id="dr-name" placeholder="Contoh: Raka Pratama" required>
+        </div>
+        <div class="form-field">
+          <label for="dr-phone">Nomor Telepon</label>
+          <input type="tel" id="dr-phone" placeholder="081234567890" required>
+        </div>
+        <div class="form-field">
+          <label for="dr-email">Email</label>
+          <input type="email" id="dr-email" autocomplete="email" placeholder="raka@email.com" required>
+        </div>
+        <div class="form-field">
+          <label for="dr-password">Password (minimal 6 karakter)</label>
+          <input type="password" id="dr-password" autocomplete="new-password" minlength="6" required>
+        </div>
+        <div class="form-field">
+          <label for="dr-confirm">Konfirmasi Password</label>
+          <input type="password" id="dr-confirm" autocomplete="new-password" minlength="6" required>
+        </div>
+        <button type="submit" class="btn btn-accent btn-block">Daftar Akun UMUM &amp; Main Duel</button>
+      </form>
+
+      <div style="margin-top:16px;text-align:center;">
+        <a href="/quiz/" class="btn btn-outline btn-sm">« Kembali ke Menu Utama (/quiz/)</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. APLIKASI UTAMA DUEL OTAK ==================== -->
+  <div id="duel-app-shell" class="hidden">
+    <header class="duel-header">
+      <div class="duel-header-inner">
+        <div class="brand-group">
+          <span class="brand-title" id="header-brand">⚔️ Duel Otak</span>
+          <span id="rt-status-pill" class="rt-pill"><span class="rt-dot"></span><span id="rt-status-text">Menyambung...</span></span>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-sfx-toggle" class="btn btn-ghost btn-sm" title="Suara Efek">🔊 SFX: ON</button>
+          <button type="button" id="btn-open-avatar-top" class="btn btn-ghost btn-sm">🎨 Avatar</button>
+          <a href="/quiz/" class="btn btn-ghost btn-sm">📚 Mode Kuis</a>
+          <button type="button" id="btn-duel-logout" class="btn btn-danger btn-sm">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="primary-nav" aria-label="Navigasi Arena Duel">
+      <button type="button" class="nav-pill active" data-view="lobby">⚔️ Lobby Duel</button>
+      <button type="button" class="nav-pill" data-view="hof">🏆 Hall of Fame Duel</button>
+      <button type="button" class="nav-pill" data-view="friends">👥 Teman &amp; Lencana</button>
+    </nav>
+
+    <main class="duel-main">
+      <!-- ==================== VIEW A: LOBBY DUEL ==================== -->
+      <section id="duel-lobby-view">
+        <div class="card profile-hero">
+          <div class="profile-left">
+            <button type="button" id="btn-hero-avatar" class="avatar-trigger" title="Buka Avatar Builder SVG">
+              <span id="hero-avatar-slot"></span>
+              <span class="avatar-edit-chip">✏️ Ubah</span>
+            </button>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h2 id="hero-name" style="margin:0;font-size:1.35rem;">Pemain</h2>
+                <span id="hero-division" class="pill pill-gold">Silver</span>
+                <span id="hero-protier" class="pill pill-indigo">Beginner Pro</span>
+              </div>
+              <div style="font-size:0.86rem;opacity:0.9;margin-top:4px;">
+                Kode Teman: <strong id="hero-friend-code">QP-XXXXXX</strong>
+                <button type="button" id="btn-copy-code-hero" class="btn btn-ghost btn-sm" style="padding:2px 8px;min-height:26px;margin-left:6px;">Salin</button>
+              </div>
+              <div id="hero-xp-text" style="font-size:0.8rem;opacity:0.85;margin-top:4px;">Level 1 • 0 XP</div>
+            </div>
+          </div>
+          <div class="profile-stats-strip">
+            <div class="mini-kpi"><span class="k-lbl">Elo Rating</span><span class="k-val" id="hero-elo">1000</span></div>
+            <div class="mini-kpi"><span class="k-lbl">Menang / Kalah</span><span class="k-val" id="hero-wld">0 / 0</span></div>
+            <div class="mini-kpi"><span class="k-lbl">Win Streak</span><span class="k-val" id="hero-streak">🔥 0</span></div>
+          </div>
+        </div>
+
+        <!-- Aksi Cepat Mulai Duel -->
+        <div class="card">
+          <div class="card-head">
+            <h3>⚡ Mulai Pertandingan Duel Otak</h3>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="challenge-mode-select" style="font-weight:700;font-size:0.88rem;">Mode:</label>
+              <select id="challenge-mode-select" style="padding:6px 12px;border-radius:10px;border:2px solid #cbd5e1;font-weight:700;">
+                <option value="classic">🛡️ Mode Klasik (Murni 6 Ronde)</option>
+                <option value="tactical">🎯 Mode Taktis (5 Kartu Power-Up)</option>
+              </select>
+            </div>
+          </div>
+          <div id="matchmaking-banner" class="alert-banner alert-ok hidden" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <span id="matchmaking-text">🔍 Mencari lawan acak setara...</span>
+            <button type="button" id="btn-leave-queue" class="btn btn-danger btn-sm">Batalkan Antrean</button>
+          </div>
+          <div class="grid-3">
+            <div class="action-box">
+              <h3>🎲 Quick Match Acak</h3>
+              <p>Lawan pemain online setara Elo (fallback Bot AI otomatis bila 12 detik belum ketemu).</p>
+              <button type="button" id="btn-quick-match" class="btn btn-primary">Cari Lawan Acak</button>
+            </div>
+            <div class="action-box">
+              <h3>🤖 Latihan Lawan Bot AI</h3>
+              <p>Tanding instan 6 ronde melawan 10 persona Bot adaptif untuk mengasah kecepatan.</p>
+              <button type="button" id="btn-play-bot" class="btn btn-emerald">Duel Lawan Bot AI</button>
+            </div>
+            <div class="action-box">
+              <h3>🤝 Tantang Kode Teman</h3>
+              <div style="display:flex;gap:6px;">
+                <input type="text" id="quick-friend-code" placeholder="QP-XXXXXX" style="flex:1;padding:8px 10px;border-radius:10px;border:2px solid #cbd5e1;">
+                <button type="button" id="btn-challenge-code" class="btn btn-accent btn-sm">Tantang</button>
+              </div>
+              <p>Atau pilih teman online dari tab <strong>Teman &amp; Lencana</strong>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>📩 Undangan Duel Masuk</h3>
+              <button type="button" id="btn-refresh-lobby" class="btn btn-outline btn-sm">↻ Muat Ulang</button>
+            </div>
+            <div id="lobby-invites-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>🔥 Pertandingan Aktif</h3>
+              <span id="lobby-active-count" class="pill pill-indigo">0 aktif</span>
+            </div>
+            <div id="lobby-active-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>📊 Category Mastery (Akurasi per Kategori UMUM)</h3>
+          </div>
+          <div id="lobby-mastery-grid" class="mastery-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>📜 Riwayat Duel Terakhir</h3>
+          </div>
+          <div id="lobby-history-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW B: PAPAN DUEL 6 RONDE ==================== -->
+      <section id="duel-match-view" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <button type="button" id="btn-back-lobby" class="btn btn-ghost btn-sm">« Kembali ke Lobby</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-match-refresh" class="btn btn-ghost btn-sm">↻ Sinkronkan</button>
+            <button type="button" id="btn-match-rematch" class="btn btn-gold btn-sm hidden">🔁 Rematch</button>
+            <button type="button" id="btn-match-forfeit" class="btn btn-danger btn-sm hidden">🏳️ Menyerah</button>
+          </div>
+        </div>
+
+        <div id="live-emote-banner" class="hidden"></div>
+
+        <div class="versus-banner">
+          <div class="vs-player">
+            <div id="m-p1-avatar"></div>
+            <strong id="m-p1-name">Pemain 1</strong>
+            <span class="pill pill-indigo" id="m-p1-rating">Elo 1000</span>
+            <div class="vs-score" id="m-p1-score">0</div>
+          </div>
+          <div>
+            <div class="vs-badge" id="m-mode-badge">KLASIK</div>
+            <div id="m-status-text" style="font-size:0.84rem;margin-top:8px;opacity:0.9;">Ronde 1 / 6</div>
+          </div>
+          <div class="vs-player">
+            <div id="m-p2-avatar"></div>
+            <strong id="m-p2-name">Pemain 2</strong>
+            <span class="pill pill-gold" id="m-p2-rating">Elo 1000</span>
+            <div class="vs-score" id="m-p2-score">0</div>
+          </div>
+        </div>
+
+        <div id="match-action-card" class="card"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>📋 Papan Skor 6 Ronde (Head-to-Head)</h3>
+            <span id="m-ranked-pill" class="pill pill-emerald">Ranked Elo</span>
+          </div>
+          <div id="match-rounds-board"></div>
+
+          <div class="emote-bar" id="match-emote-bar">
+            <span style="font-size:0.82rem;font-weight:700;color:var(--text-muted);">Quick Emote:</span>
+            <button type="button" class="emote-btn" data-emote="good_luck">🍀 Semangat!</button>
+            <button type="button" class="emote-btn" data-emote="nice_answer">👏 Keren!</button>
+            <button type="button" class="emote-btn" data-emote="thinking">🤔 Sulit!</button>
+            <button type="button" class="emote-btn" data-emote="wow">😮 Cepat!</button>
+            <button type="button" class="emote-btn" data-emote="fire">🔥 On Fire!</button>
+            <button type="button" class="emote-btn" data-emote="gg">🤝 GG!</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW C: LAYAR SOAL LIVE + MODE TAKTIS + FAKTA AJAIB ==================== -->
+      <section id="duel-play-view" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <span id="play-round-badge" class="pill pill-indigo">Ronde 1</span>
+              <span id="play-subject-badge" class="pill pill-purple">Kategori</span>
+              <span id="play-q-progress" class="pill pill-slate">Soal 1 / 3</span>
+            </div>
+            <div>
+              <strong id="play-timer-text" style="font-size:1.15rem;color:var(--primary);">20 dtk</strong>
+            </div>
+          </div>
+
+          <div class="timer-bar-wrap">
+            <div id="play-timer-bar" class="timer-bar-fill" style="width:100%;"></div>
+          </div>
+
+          <!-- Bar Kartu Taktis (hanya tampil pada Mode Taktis) -->
+          <div id="play-powerup-deck" class="powerup-deck hidden">
+            <button type="button" class="pu-btn" data-pu="fifty_fifty">✂️ 50:50 (<span id="pu-cnt-fifty_fifty">0</span>)</button>
+            <button type="button" class="pu-btn" data-pu="double_points">✨ 2× Poin (<span id="pu-cnt-double_points">0</span>)</button>
+            <button type="button" class="pu-btn" data-pu="extra_time">⏱️ +10s (<span id="pu-cnt-extra_time">0</span>)</button>
+            <button type="button" class="pu-btn" data-pu="crowd_stats">📊 Statistik (<span id="pu-cnt-crowd_stats">0</span>)</button>
+            <button type="button" class="pu-btn" data-pu="shield">🛡️ Perisai (<span id="pu-cnt-shield">0</span>)</button>
+          </div>
+
+          <div id="play-image-wrap" class="hidden" style="margin-bottom:14px;text-align:center;">
+            <img id="play-image" src="" alt="Gambar soal" style="max-width:100%;max-height:240px;border-radius:12px;">
+          </div>
+
+          <p id="play-question-text" class="question-text">Memuat soal...</p>
+          <div id="play-options-grid" class="options-grid"></div>
+
+          <div id="play-result-feedback" class="hidden" style="margin-top:14px;"></div>
+
+          <div id="play-fun-fact" class="fun-fact-card hidden">
+            <h4>💡 Fakta Ajaib</h4>
+            <div id="play-fun-fact-text"></div>
+          </div>
+
+          <div style="margin-top:16px;display:flex;justify-content:flex-end;">
+            <button type="button" id="btn-next-question" class="btn btn-primary hidden">Lanjut Soal Berikutnya »</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW D: HALL OF FAME KHUSUS DUEL OTAK ==================== -->
+      <section id="duel-hof-view" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>🏆 Hall of Fame Duel Otak</h2>
+              <small style="color:var(--text-muted);">Peringkat eksklusif arena Duel Otak — terpisah 100% dari Hall of Fame Sekolah.</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" role="group" aria-label="Filter Periode">
+              <button type="button" class="btn btn-primary btn-sm hof-period-btn" data-period="all">Sepanjang Masa</button>
+              <button type="button" class="btn btn-outline btn-sm hof-period-btn" data-period="weekly">7 Hari</button>
+              <button type="button" class="btn btn-outline btn-sm hof-period-btn" data-period="monthly">30 Hari</button>
+            </div>
+          </div>
+
+          <div class="tablist" role="tablist" aria-label="Kategori Hall of Fame Duel">
+            <button type="button" role="tab" aria-selected="true" data-hof-cat="elo">🏆 Grandmaster Elo</button>
+            <button type="button" role="tab" aria-selected="false" data-hof-cat="classic">🛡️ Raja Klasik</button>
+            <button type="button" role="tab" aria-selected="false" data-hof-cat="tactical">🎯 Raja Taktis</button>
+            <button type="button" role="tab" aria-selected="false" data-hof-cat="streak">🔥 Streak &amp; Sempurna</button>
+            <button type="button" role="tab" aria-selected="false" data-hof-cat="friends">👥 Teman</button>
+          </div>
+
+          <div id="hof-podium" class="podium-grid"></div>
+
+          <div class="table-scroll">
+            <table class="hof-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Pemain</th>
+                  <th>Divisi</th>
+                  <th id="hof-metric-col">Elo Rating</th>
+                  <th>W-L-D</th>
+                  <th>Win Rate</th>
+                  <th>Streak</th>
+                </tr>
+              </thead>
+              <tbody id="hof-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>🏅 Arsip Legenda Musiman</h3>
+            <select id="hof-season-type" style="padding:6px 10px;border-radius:10px;border:2px solid #cbd5e1;font-weight:700;">
+              <option value="monthly">Arsip Bulanan</option>
+              <option value="weekly">Arsip Mingguan</option>
+            </select>
+          </div>
+          <div id="hof-seasons-list"></div>
+        </div>
+
+        <div id="hof-my-standing" class="my-standing-bar hidden"></div>
+      </section>
+
+      <!-- ==================== VIEW E: TEMAN & PENCAPAIAN (ACHIEVEMENTS) ==================== -->
+      <section id="duel-friends-view" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>🔎 Cari &amp; Tambah Teman</h3>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+              <input type="text" id="friend-search-input" placeholder="Cari nama, email, atau QP-XXXXXX..." style="flex:1;padding:10px 12px;border-radius:10px;border:2px solid #cbd5e1;">
+              <button type="button" id="btn-friend-search" class="btn btn-primary btn-sm">Cari</button>
+            </div>
+            <div id="friend-search-results"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>📬 Permintaan Pertemanan</h3>
+            </div>
+            <div id="friend-requests-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>👥 Daftar Teman &amp; Rekor Head-to-Head</h3>
+            <button type="button" id="btn-friends-refresh" class="btn btn-outline btn-sm">↻ Muat Ulang</button>
+          </div>
+          <div id="friends-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>🎖️ Galeri Lencana Pencapaian (Achievements)</h3>
+            <small style="color:var(--text-muted);">Membuka aksesoris &amp; bingkai eksklusif pada Avatar Builder!</small>
+          </div>
+          <div id="achievements-grid" class="badge-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL AVATAR BUILDER SVG (NATIVE <DIALOG>) ==================== -->
+  <dialog id="duel-avatar-modal" class="avatar-dialog" closedby="any" aria-labelledby="avatar-modal-title">
+    <div class="dialog-head">
+      <h1 id="avatar-modal-title">🎨 Modul Pembentukan Avatar SVG</h1>
+      <button type="button" id="btn-close-avatar-x" class="btn btn-outline btn-sm" aria-label="Tutup dialog Avatar">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="avatar-preview-stage">
+        <div id="avatar-live-preview"></div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button type="button" id="btn-avatar-random" class="btn btn-gold btn-sm">🎲 Acak Avatar</button>
+          <small style="color:var(--text-muted);max-width:220px;">Simpan untuk langsung memperbarui avatar di Lobby, Arena Duel, Teman, dan Hall of Fame Duel.</small>
+        </div>
+      </div>
+
+      <div class="tablist" role="tablist" aria-label="Layer Avatar Builder">
+        <button type="button" role="tab" aria-selected="true" data-av-tab="presets">⭐ Preset</button>
+        <button type="button" role="tab" aria-selected="false" data-av-tab="skin">🙂 Wajah</button>
+        <button type="button" role="tab" aria-selected="false" data-av-tab="hair">💇 Rambut/Hijab</button>
+        <button type="button" role="tab" aria-selected="false" data-av-tab="face">👀 Mata &amp; Mulut</button>
+        <button type="button" role="tab" aria-selected="false" data-av-tab="accessory">👑 Aksesoris</button>
+        <button type="button" role="tab" aria-selected="false" data-av-tab="style">👕 Baju, Latar &amp; Bingkai</button>
+      </div>
+
+      <div id="avatar-layer-options"></div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" id="btn-cancel-avatar" class="btn btn-outline">Batal</button>
+      <button type="button" id="btn-save-avatar" class="btn btn-primary">💾 Simpan Avatar</button>
+    </div>
+  </dialog>
+
+  <script src="/duel/lib/signalr-client.js?v=20261209"></script>
+  <script src="/duel/avatar-renderer.js?v=20261209"></script>
+  <script src="/duel/duel.js?v=20261209"></script>
+</body>
+</html>

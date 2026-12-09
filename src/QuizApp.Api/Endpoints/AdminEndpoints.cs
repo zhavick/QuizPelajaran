@@ -49,7 +49,13 @@ public static class AdminEndpoints
         app.MapPost("/quiz/api/admin/users/{id:long}/reset-password", ResetUserPassword);
         app.MapPost("/quiz/api/admin/users/{id:long}/reset-lives", ResetUserLives);
         app.MapPost("/quiz/api/admin/students/{id:long}/reset-lives", ResetUserLives);
+        app.MapPost("/quiz/api/admin/users/{id:long}/reset-duel-rating", ResetUserDuelRating);
         app.MapDelete("/quiz/api/admin/scores/reset", ResetAllScores);
+
+        // Fase G8: Monitoring Duel Otak & Moderasi Hall of Fame Duel
+        app.MapGet("/quiz/api/admin/duels/stats", GetDuelStats);
+        app.MapGet("/quiz/api/admin/duels", GetDuels);
+        app.MapPost("/quiz/api/admin/duels/hall-of-fame/snapshot", TriggerDuelHofSnapshot);
 
         // Modul 2: Audit Trail
         app.MapGet("/quiz/api/admin/audit-logs", GetAuditLogs);
@@ -855,6 +861,11 @@ public static class AdminEndpoints
             totalStars = r.I("total_stars"),
             totalScore = r.I("total_score"),
             completedChapters = r.I("completed_chapters"),
+            duelRating = r.I("duel_rating") > 0 ? r.I("duel_rating") : 1000,
+            duelWins = r.I("duel_wins"),
+            duelLosses = r.I("duel_losses"),
+            duelDraws = r.I("duel_draws"),
+            duelStreak = r.I("duel_streak"),
             createdAt = r.S("created_at")
         }));
     }
@@ -1436,5 +1447,205 @@ public static class AdminEndpoints
         AuditService.Log(db, req, "admin", "IMPORT_EXPORT", "EXPORT", "questions", subjectId?.ToString() ?? "all",
             $"Mengekspor bank soal (mapel: {subjectId?.ToString() ?? "semua"}) ke format .{fmt}", null, clock.UtcNow);
         return Results.File(qBytes, contentType, $"bank_soal.{fmt}");
+    }
+
+    // ==================== FASE G8: MONITORING DUEL OTAK & MODERASI HALL OF FAME DUEL ====================
+
+    private static IResult GetDuelStats(HttpRequest req, Db db, TokenService tokens)
+    {
+        var err = AuthHelper.RequireAdmin(req, tokens);
+        if (err != null) return err;
+
+        using var conn = db.Open();
+        return Results.Ok(new
+        {
+            totalMatches = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matches"),
+            activeMatches = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matches WHERE status IN ('waiting_accept','in_progress')"),
+            finishedMatches = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matches WHERE status = 'finished'"),
+            classicMatches = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matches WHERE mode = 'classic'"),
+            tacticalMatches = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matches WHERE mode = 'tactical'"),
+            botMatches = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matches WHERE match_type = 'bot'"),
+            humanMatches = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matches WHERE match_type <> 'bot'"),
+            queueCount = conn.Scalar<long>("SELECT COUNT(1) FROM duel_matchmaking_queue"),
+            acceptedFriendships = conn.Scalar<long>("SELECT COUNT(1) FROM friendships WHERE status = 'accepted'"),
+            unlockedAchievements = conn.Scalar<long>("SELECT COUNT(1) FROM user_achievements"),
+            seasonalArchiveRows = conn.Scalar<long>("SELECT COUNT(1) FROM duel_hall_of_fame_seasons"),
+            questionsWithFunFact = conn.Scalar<long>("SELECT COUNT(1) FROM questions WHERE (fun_fact IS NOT NULL AND TRIM(fun_fact) <> '') OR (sample_answer IS NOT NULL AND TRIM(sample_answer) <> '')")
+        });
+    }
+
+    private static IResult GetDuels(
+        HttpRequest req,
+        string? status,
+        string? mode,
+        string? search,
+        int? page,
+        int? pageSize,
+        Db db,
+        TokenService tokens)
+    {
+        var err = AuthHelper.RequireAdmin(req, tokens);
+        if (err != null) return err;
+
+        var where = new List<string> { "1=1" };
+        if (!string.IsNullOrWhiteSpace(status)) where.Add("m.status = @status");
+        if (!string.IsNullOrWhiteSpace(mode)) where.Add("m.mode = @mode");
+        if (!string.IsNullOrWhiteSpace(search))
+            where.Add("(LOWER(u1.full_name) LIKE LOWER(@search) OR LOWER(COALESCE(u2.full_name,'')) LIKE LOWER(@search) OR LOWER(COALESCE(m.bot_profile_json,'')) LIKE LOWER(@search))");
+
+        var curPage = Math.Max(1, page ?? 1);
+        var take = Math.Clamp(pageSize ?? 20, 5, 100);
+        var offset = (curPage - 1) * take;
+        var args = new
+        {
+            status = status?.Trim() ?? "",
+            mode = mode?.Trim() ?? "",
+            search = $"%{search?.Trim()}%",
+            take,
+            offset
+        };
+
+        using var conn = db.Open();
+        var whereSql = string.Join(" AND ", where);
+        var total = conn.Scalar<long>(
+            $"""
+            SELECT COUNT(1)
+            FROM duel_matches m
+            JOIN users u1 ON u1.id = m.player1_id
+            LEFT JOIN users u2 ON u2.id = m.player2_id
+            WHERE {whereSql}
+            """,
+            args);
+
+        var rows = conn.Query(
+            $"""
+            SELECT m.*,
+                   u1.full_name AS p1_name, u1.email AS p1_email,
+                   u2.full_name AS p2_name, u2.email AS p2_email
+            FROM duel_matches m
+            JOIN users u1 ON u1.id = m.player1_id
+            LEFT JOIN users u2 ON u2.id = m.player2_id
+            WHERE {whereSql}
+            ORDER BY m.id DESC
+            LIMIT @take OFFSET @offset
+            """,
+            args);
+
+        var items = rows.Select(m =>
+        {
+            var bot = DuelBotService.DeserializeBot(m.SN("bot_profile_json"));
+            return new
+            {
+                id = m.L("id"),
+                mode = m.S("mode"),
+                matchType = m.S("match_type"),
+                isRanked = m.I("is_ranked") == 1,
+                status = m.S("status"),
+                currentRound = m.I("current_round"),
+                totalRounds = m.I("total_rounds"),
+                player1Id = m.L("player1_id"),
+                player1Name = m.S("p1_name"),
+                player2Id = m.TryGetValue("player2_id", out var p2v) && p2v != null ? (long?)Convert.ToInt64(p2v) : null,
+                player2Name = bot != null ? $"{bot.Name} (Bot)" : m.S("p2_name"),
+                isBot = bot != null,
+                p1Score = m.I("p1_score"),
+                p2Score = m.I("p2_score"),
+                winnerSlot = m.I("winner_slot"),
+                p1RatingDelta = m.I("p1_rating_delta"),
+                p2RatingDelta = m.I("p2_rating_delta"),
+                createdAt = m.S("created_at"),
+                finishedAt = m.SN("finished_at")
+            };
+        }).ToList();
+
+        return Results.Ok(new
+        {
+            page = curPage,
+            pageSize = take,
+            total,
+            totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)take)),
+            items
+        });
+    }
+
+    private static IResult TriggerDuelHofSnapshot(
+        HttpRequest req,
+        AdminDuelHofSnapshotRequest? body,
+        Db db,
+        TokenService tokens,
+        IClock clock)
+    {
+        var err = AuthHelper.RequireAdmin(req, tokens);
+        if (err != null) return err;
+
+        var pType = string.Equals(body?.PeriodType?.Trim(), "weekly", StringComparison.OrdinalIgnoreCase) ? "weekly" : "monthly";
+        var sKey = string.IsNullOrWhiteSpace(body?.SeasonKey) ? null : body!.SeasonKey!.Trim();
+
+        var (inserted, championIds, resolvedKey, resolvedType) = DuelHallOfFameService.ArchiveSeasonSnapshot(
+            db,
+            sKey,
+            pType,
+            clock.UtcNow,
+            fallbackToAllTimeIfEmpty: true);
+
+        AuditService.Log(db, req, "admin", "DUEL", "ARCHIVE_HOF", "duel_hall_of_fame_seasons", resolvedKey,
+            $"Memicu arsip Hall of Fame Duel ({resolvedType} / {resolvedKey}): +{inserted} entri podium, {championIds.Count} juara dibuka lencana SEASON_CHAMPION.",
+            new { resolvedKey, resolvedType, inserted, championIds }, clock.UtcNow);
+
+        return Results.Ok(new
+        {
+            seasonKey = resolvedKey,
+            periodType = resolvedType,
+            insertedRows = inserted,
+            championUserIds = championIds,
+            message = inserted > 0
+                ? $"Arsip Hall of Fame Duel ({resolvedKey}) berhasil disimpan (+{inserted} entri podium)."
+                : $"Arsip Hall of Fame Duel ({resolvedKey}) sudah pernah disimpan sebelumnya (idempoten)."
+        });
+    }
+
+    private static IResult ResetUserDuelRating(
+        HttpRequest req,
+        long id,
+        Db db,
+        TokenService tokens,
+        IClock clock)
+    {
+        var err = AuthHelper.RequireAdmin(req, tokens);
+        if (err != null) return err;
+
+        using var conn = db.Open();
+        var user = conn.QueryOne("SELECT id, full_name, email, duel_rating, duel_wins, duel_streak FROM users WHERE id=@id", new { id });
+        if (user == null) return Results.NotFound(new { error = "User tidak ditemukan." });
+
+        conn.Exec(
+            """
+            UPDATE users
+            SET duel_rating = 1000,
+                peak_duel_rating = 1000,
+                duel_wins = 0,
+                duel_losses = 0,
+                duel_draws = 0,
+                duel_classic_wins = 0,
+                duel_tactical_wins = 0,
+                duel_streak = 0,
+                duel_best_streak = 0,
+                duel_perfect_rounds = 0
+            WHERE id = @id
+            """,
+            new { id });
+
+        AuditService.Log(db, req, "admin", "USERS", "RESET_DUEL_RATING", "user", id.ToString(),
+            $"Mereset rating & statistik Duel milik {user.S("full_name")} ({user.S("email")}) dari Elo {user.I("duel_rating")} kembali ke 1000.",
+            new { previousRating = user.I("duel_rating"), previousWins = user.I("duel_wins"), previousStreak = user.I("duel_streak") },
+            clock.UtcNow);
+
+        return Results.Ok(new
+        {
+            reset = true,
+            userId = id,
+            newRating = 1000,
+            message = $"Rating & streak Duel untuk {user.S("full_name")} berhasil di-reset ke 1000."
+        });
     }
 }

@@ -342,6 +342,45 @@ public class Phase11HallOfFameAndSignalRTests
             var discEv = await ReceiveSignalREventAsync(ws1, "OpponentDisconnected", TimeSpan.FromSeconds(3));
             Assert.Equal(uid2, discEv.GetProperty("arguments")[0].GetProperty("userId").GetInt64());
             Assert.Equal(20, discEv.GetProperty("arguments")[0].GetProperty("graceSeconds").GetInt32());
+
+            // 8) Fase G7: Verifikasi static PWA /duel/ dapat diakses & bebas CDN luar
+            foreach (var asset in new[] { "/duel/", "/duel/duel.css", "/duel/duel.js", "/duel/avatar-renderer.js", "/duel/lib/signalr-client.js", "/duel/manifest.json" })
+            {
+                var r = await anon.GetAsync(asset);
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+                var body = await r.Content.ReadAsStringAsync();
+                Assert.DoesNotContain("cdn.jsdelivr.net", body, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("unpkg.com", body, StringComparison.OrdinalIgnoreCase);
+            }
+
+            // 9) Fase G8: Verifikasi Endpoint Admin Duel Stats, Daftar Duel, Manual HoF Snapshot, & Reset Duel Rating (tercatat Audit Trail)
+            var admLogin = await anon.PostAsJsonAsync("/quiz/api/admin/login", new { username = "admin", password = "admin123" });
+            Assert.Equal(HttpStatusCode.OK, admLogin.StatusCode);
+            var admTok = (await admLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+            using var cAdm = AuthedClient(baseUri, admTok);
+
+            var dStats = await cAdm.GetFromJsonAsync<JsonElement>("/quiz/api/admin/duels/stats");
+            Assert.True(dStats.GetProperty("totalMatches").GetInt64() >= 1);
+            Assert.True(dStats.GetProperty("finishedMatches").GetInt64() >= 1);
+
+            var dList = await cAdm.GetFromJsonAsync<JsonElement>("/quiz/api/admin/duels?page=1&pageSize=10");
+            Assert.True(dList.GetProperty("total").GetInt64() >= 1);
+            Assert.True(dList.GetProperty("items").GetArrayLength() >= 1);
+
+            var snapRes = await cAdm.PostAsJsonAsync("/quiz/api/admin/duels/hall-of-fame/snapshot", new { periodType = "monthly", seasonKey = "2026-12" });
+            Assert.Equal(HttpStatusCode.OK, snapRes.StatusCode);
+            var snapJson = await snapRes.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(snapJson.GetProperty("insertedRows").GetInt32() >= 1);
+
+            var resetRes = await cAdm.PostAsync($"/quiz/api/admin/users/{uid1}/reset-duel-rating", null);
+            Assert.Equal(HttpStatusCode.OK, resetRes.StatusCode);
+            var resetJson = await resetRes.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(1000, resetJson.GetProperty("newRating").GetInt32());
+
+            var audits = await cAdm.GetFromJsonAsync<JsonElement>("/quiz/api/admin/audit-logs?action=RESET_DUEL_RATING");
+            Assert.True(audits.GetArrayLength() >= 1);
+            var hofAudits = await cAdm.GetFromJsonAsync<JsonElement>("/quiz/api/admin/audit-logs?action=ARCHIVE_HOF");
+            Assert.True(hofAudits.GetArrayLength() >= 1);
         }
         finally
         {

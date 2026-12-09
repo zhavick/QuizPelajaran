@@ -178,6 +178,7 @@
     if (tabName === 'import') loadMasterDropdowns();
     if (tabName === 'master') loadMasterData();
     if (tabName === 'questions') { loadMasterDropdowns().then(loadQuestions); loadGalleryImages(); }
+    if (tabName === 'duels') loadDuelsTab();
   }
 
   function switchMasterTab(subtabName) {
@@ -286,12 +287,13 @@
           <td><span class="pill pill-info">${esc(s.educationLevel)}</span> ${s.gradeLevel ? `Kls ${s.gradeLevel}` : 'Semua (*)'}</td>
           <td>${esc(s.schoolName || '-')}<br><small>Wali: ${esc(s.homeroomTeacher || '-')}</small></td>
           <td>&#10084; ${s.lives.currentLives}/${s.lives.maxLives}</td>
-          <td><strong>&#9733; ${s.totalStars}</strong> &bull; Skor ${formatNumber(s.totalScore)}</td>
+          <td><strong>&#9733; ${s.totalStars}</strong> &bull; Skor ${formatNumber(s.totalScore)}<br><small class="muted">⚔️ Elo ${s.duelRating ?? 1000} (${s.duelWins ?? 0}M/${s.duelLosses ?? 0}K)</small></td>
           <td>
             <div class="action-stack">
               <button class="btn btn-outline btn-sm" onclick="window._editUser(${s.id})">Edit</button>
               <button class="btn btn-outline btn-sm" onclick="window._resetUserPwd(${s.id})">Reset Pass</button>
               <button class="btn btn-outline btn-sm" onclick="window._resetLives(${s.id})">5 Nyawa</button>
+              <button class="btn btn-outline btn-sm" onclick="window._resetDuelRating(${s.id})">Reset Duel</button>
               <button class="btn btn-danger btn-sm" onclick="window._delUser(${s.id})">Hapus</button>
             </div>
           </td>
@@ -350,6 +352,15 @@
     try {
       await api(`/quiz/api/admin/users/${id}/reset-lives`, { method: 'POST' });
       showToast('Nyawa user berhasil di-reset ke 5/5.');
+      loadUsers();
+    } catch (e) { showToast(e.message, true); }
+  };
+
+  window._resetDuelRating = async (id) => {
+    if (!confirm('Reset rating Elo & statistik Duel user ini kembali ke 1000? (Tercatat di Audit Trail)')) return;
+    try {
+      const res = await api(`/quiz/api/admin/users/${id}/reset-duel-rating`, { method: 'POST' });
+      showToast(res.message || 'Rating Duel user berhasil di-reset.');
       loadUsers();
     } catch (e) { showToast(e.message, true); }
   };
@@ -546,7 +557,12 @@
     'umum_difficulty',
     'umum_allow_essay', 'umum_points_per_question', 'umum_shuffle_questions',
     'umum_passing_score_percent', 'umum_deduct_life_on_wrong',
-    'umum_advance_threshold_percent', 'umum_expert_threshold_percent'
+    'umum_advance_threshold_percent', 'umum_expert_threshold_percent',
+    'duel_enabled', 'duel_allow_students', 'duel_tactical_enabled',
+    'duel_rounds_count', 'duel_questions_per_round', 'duel_seconds_per_question',
+    'duel_turn_timeout_hours', 'duel_bot_wait_seconds', 'duel_max_active_matches',
+    'duel_friendly_ranked_daily_cap', 'duel_bot_elo_cap', 'duel_hof_archive_enabled',
+    'show_fun_fact_students'
   ];
 
   function formatSecondsPreview(sec) {
@@ -841,7 +857,7 @@
           <td>#${q.id}</td>
           <td><span class="pill pill-info">${esc(q.level)}</span> <strong>${esc(q.subjectName)}</strong><br><small>Sem ${q.semester} - ${esc(q.chapterTitle)}</small></td>
           <td>${esc(q.type)}<br><small class="muted">${q.points} poin</small></td>
-          <td>${esc(q.questionText)}<br><small class="muted">Kunci: ${esc(q.answerKey)}</small></td>
+          <td>${esc(q.questionText)}<br><small class="muted">Kunci: ${esc(q.answerKey)}</small>${(q.funFact || q.sampleAnswer) ? ` <span class="pill pill-ok" title="${esc(q.funFact || q.sampleAnswer)}">💡 Fakta Ajaib</span>` : ' <span class="pill pill-warn">Tanpa Fakta</span>'}</td>
           <td>${q.imageUrl ? `<img src="${esc(q.imageUrl)}" style="max-height:42px;border-radius:4px;">` : '-'}</td>
           <td>
             <div class="action-stack">
@@ -885,6 +901,7 @@
     }
     $('q-key').value = q.answerKey;
     $('q-sample').value = q.sampleAnswer || '';
+    if ($('q-fun-fact')) $('q-fun-fact').value = q.funFact || '';
     $('q-points').value = q.points;
     $('q-image-url').value = q.imageUrl || '';
     $('q-image-gallery').value = (q.imageUrl && q.imageUrl.startsWith('/quiz/img/')) ? q.imageUrl : '';
@@ -1193,6 +1210,7 @@
       options,
       answerKey: $('q-key').value,
       sampleAnswer: $('q-sample').value || null,
+      funFact: ($('q-fun-fact')?.value || '').trim() || null,
       points: Number($('q-points').value)
     };
 
@@ -1210,6 +1228,83 @@
   });
   $('btn-q-reset').addEventListener('click', resetQuestionForm);
   $('btn-filter-q').addEventListener('click', loadQuestions);
+
+  // ==================== MODUL 7: MONITORING DUEL OTAK & MODERASI HALL OF FAME DUEL ====================
+  let duelsPage = 1;
+  const duelsPageSize = 15;
+
+  async function loadDuelsTab(page = 1) {
+    duelsPage = page;
+    try {
+      const qs = new URLSearchParams({ page: String(duelsPage), pageSize: String(duelsPageSize) });
+      if ($('filter-duel-status')?.value) qs.set('status', $('filter-duel-status').value);
+      if ($('filter-duel-mode')?.value) qs.set('mode', $('filter-duel-mode').value);
+      if ($('filter-duel-search')?.value.trim()) qs.set('search', $('filter-duel-search').value.trim());
+
+      const [st, list] = await Promise.all([
+        api('/quiz/api/admin/duels/stats'),
+        api(`/quiz/api/admin/duels?${qs.toString()}`)
+      ]);
+
+      $('dst-total').textContent = formatNumber(st.totalMatches);
+      $('dst-active').textContent = formatNumber(st.activeMatches);
+      $('dst-finished').textContent = formatNumber(st.finishedMatches);
+      $('dst-modes').textContent = `${formatNumber(st.classicMatches)} / ${formatNumber(st.tacticalMatches)}`;
+      $('dst-types').textContent = `${formatNumber(st.humanMatches)} / ${formatNumber(st.botMatches)}`;
+      $('dst-queue').textContent = formatNumber(st.queueCount);
+      $('dst-hof').textContent = formatNumber(st.seasonalArchiveRows);
+      $('dst-funfact').textContent = formatNumber(st.questionsWithFunFact);
+
+      $('duels-total-pill').textContent = `${formatNumber(list.total)} duel`;
+      const items = list.items || [];
+      $('tbody-duels').innerHTML = items.length
+        ? items.map(m => `
+          <tr>
+            <td>#${m.id}</td>
+            <td><span class="pill ${m.mode === 'tactical' ? 'pill-warn' : 'pill-info'}">${esc(m.mode)}</span><br><small class="muted">${esc(m.matchType)} ${m.isRanked ? '• Ranked' : '• Unranked'}</small></td>
+            <td><strong>${esc(m.player1Name)}</strong> vs <strong>${esc(m.player2Name || '-')}</strong></td>
+            <td><strong>${m.p1Score} - ${m.p2Score}</strong><br><small class="muted">Ronde ${m.currentRound}/${m.totalRounds}</small></td>
+            <td><small>P1: ${m.p1RatingDelta >= 0 ? '+' : ''}${m.p1RatingDelta} | P2: ${m.p2RatingDelta >= 0 ? '+' : ''}${m.p2RatingDelta}</small></td>
+            <td><span class="pill ${m.status === 'finished' ? 'pill-ok' : (m.status === 'in_progress' ? 'pill-info' : 'pill-warn')}">${esc(m.status)}</span></td>
+            <td><small>${esc(m.createdAt)}</small></td>
+          </tr>`).join('')
+        : '<tr><td colspan="7">Belum ada pertandingan duel yang cocok.</td></tr>';
+
+      const pager = $('pg-duels');
+      if (pager) {
+        pager.innerHTML = `
+          <span class="pg-info">Halaman ${list.page} dari ${list.totalPages} (${formatNumber(list.total)} duel)</span>
+          <div class="pg-controls">
+            <button type="button" class="pg-btn" id="btn-duels-prev" ${list.page <= 1 ? 'disabled' : ''}>&laquo; Prev</button>
+            <button type="button" class="pg-btn" id="btn-duels-next" ${list.page >= list.totalPages ? 'disabled' : ''}>Next &raquo;</button>
+          </div>`;
+        const prevBtn = $('btn-duels-prev');
+        const nextBtn = $('btn-duels-next');
+        if (prevBtn) prevBtn.addEventListener('click', () => loadDuelsTab(Math.max(1, duelsPage - 1)));
+        if (nextBtn) nextBtn.addEventListener('click', () => loadDuelsTab(duelsPage + 1));
+      }
+    } catch (e) { showToast(e.message, true); }
+  }
+
+  if ($('btn-duels-refresh')) $('btn-duels-refresh').addEventListener('click', () => loadDuelsTab(duelsPage));
+  if ($('btn-filter-duels')) $('btn-filter-duels').addEventListener('click', () => loadDuelsTab(1));
+  if ($('form-duel-hof-snapshot')) {
+    $('form-duel-hof-snapshot').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api('/quiz/api/admin/duels/hall-of-fame/snapshot', {
+          method: 'POST',
+          json: {
+            periodType: $('hof-snap-period').value,
+            seasonKey: $('hof-snap-key').value.trim() || null
+          }
+        });
+        showToast(res.message || 'Arsip Hall of Fame Duel berhasil disimpan!');
+        $('hof-snap-key').value = '';
+        loadDuelsTab(duelsPage);
+      } catch (err) { showToast(err.message, true); }
+    });
+  }
 
   // Modul 4 Events (Import & Export)
   $('btn-dl-xlsx').addEventListener('click', () => downloadFile('/quiz/api/admin/import/template?format=xlsx', 'template_soal.xlsx'));

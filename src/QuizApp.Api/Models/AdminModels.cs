@@ -65,3 +65,7 @@ public sealed record AdminUserResetPasswordRequest(string NewPassword);
 public sealed record AppSettingsUpdateRequest(Dictionary<string, string> Settings);
 
 public sealed record AdminPasswordChangeRequest(string CurrentPassword, string NewPassword);
+
+public sealed record AdminDuelHofSnapshotRequest(
+    string? PeriodType = "monthly",
+    string? SeasonKey = null);
