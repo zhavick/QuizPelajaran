@@ -17,7 +17,7 @@ Konfigurasi ini dirancang agar berjalan mulus di server **Linux ARM64** (Raspber
 | [Dockerfile](../Dockerfile) | Multi-stage build (.NET 8 SDK → ASP.NET 8 Runtime) dengan dukungan multi-arsitektur (`arm64` & `amd64`), listen di port `1736`. |
 | [.dockerignore](../.dockerignore) | Mengecualikan `bin/`, `obj/`, file database lokal, dan folder `Planning/` agar image tetap kecil. |
 | [docker-compose.yml](../docker-compose.yml) | Menjalankan 3 kontainer: `postgres` (PostgreSQL 16 Alpine), `quizapp` (API port `1736`), dan `nginx` (UI port `3388`) dengan persistent volumes. |
-| [Deployment/nginx.conf](./nginx.conf) | Konfigurasi Nginx HTTP Port `3388` yang meneruskan `/quiz/`, `/quiz/admin/`, dan `/uploads/` ke `quizapp:1736` (limit upload `55M` untuk ZIP gambar). |
+| [Deployment/nginx.conf](./nginx.conf) | Konfigurasi Nginx HTTP Port `3388` yang meneruskan `/quiz/`, `/duel/`, `/quiz/admin/`, `/uploads/`, serta **WebSocket SignalR** `/quiz/hubs/` (`Upgrade` & `Connection "upgrade"`) ke `quizapp:1736` (limit upload `55M` untuk ZIP gambar). |
 
 ---
 
@@ -73,11 +73,23 @@ docker compose up -d --build
    ```
 
 3. **Akses Aplikasi:**
-   * **Game Siswa (iPad 1 / Mobile / Desktop):** `http://<IP-SERVER>:3388/quiz/`
-   * **Dashboard Admin:** `http://<IP-SERVER>:3388/quiz/admin/`
+   * **Game Siswa & Ilmu Umum (iPad 1 / Mobile / Desktop):** `http://<IP-SERVER>:3388/quiz/`
+   * **Arena Duel Otak & PWA (Modern Web — Khusus `UMUM`):** `http://<IP-SERVER>:3388/duel/`
+   * **SignalR Real-Time WebSocket Hub:** `ws://<IP-SERVER>:3388/quiz/hubs/duel`
+   * **Dashboard Admin (7 Modul Terpadu):** `http://<IP-SERVER>:3388/quiz/admin/`
    * **Direct API Endpoint:** `http://<IP-SERVER>:1736/quiz/api/*`
 
-> **Catatan iPad 1 (Safari iOS 5.1.1):** Pastikan mengakses melalui **`http://<IP-SERVER>:3388/quiz/`** (bukan `https://`) di jaringan lokal/sekolah agar tidak terblokir protokol TLS 1.2/1.3.
+4. **Verifikasi Cepat Arena Duel Otak & WebSocket:**
+   ```bash
+   # Cek PWA Arena Duel Otak melalui Nginx Port 3388
+   curl -I http://localhost:3388/duel/
+   curl http://localhost:3388/duel/manifest.json
+
+   # Cek Database PostgreSQL 16 (18 tabel termasuk 8 tabel Gamifikasi Duel Otak)
+   docker exec quizapp-postgres psql -U quizapp -d quizapp -c "\dt"
+   ```
+
+> **Catatan iPad 1 (Safari iOS 5.1.1):** Pastikan mengakses melalui **`http://<IP-SERVER>:3388/quiz/`** (bukan `https://`) di jaringan lokal/sekolah agar tidak terblokir protokol TLS 1.2/1.3. Halaman `/duel/` terpisah 100% dari `/quiz/` sehingga siswa sekolah (`SD`/`SMP`/`SMA`) tetap fokus belajar.
 
 ---
 

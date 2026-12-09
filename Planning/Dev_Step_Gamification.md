@@ -343,9 +343,9 @@
 4. **Validasi Docker Stack Penuh:** Uji `docker compose config` & akses melalui Nginx Port `3388` (`/quiz/`, `/duel/`, `/quiz/admin/`, `/quiz/hubs/duel`).
 
 ### Checklist Selesai Fase G9
-- [ ] 100% suite pengujian (`Phase1`–`Phase11`) lulus di SQLite & **PostgreSQL 16**.
-- [ ] `node --check` lulus di seluruh file JS (`/quiz/js/*.js`, `/quiz/admin/admin.js`, `/duel/*.js`).
-- [ ] `docker compose up -d --build` berjalan sehat untuk 3 kontainer (`quizapp-postgres`, `quizapp-api`, `quizapp-nginx`).
+- [x] 100% suite pengujian (`Phase1`–`Phase11`) lulus di SQLite & **PostgreSQL 16**.
+- [x] `node --check` lulus di seluruh file JS (`/quiz/js/*.js`, `/quiz/admin/admin.js`, `/duel/*.js`).
+- [x] `docker compose up -d --build` berjalan sehat untuk 3 kontainer (`quizapp-postgres`, `quizapp-api`, `quizapp-nginx`).
 
 ---
 

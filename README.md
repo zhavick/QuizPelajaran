@@ -1,12 +1,12 @@
 # 🌟 QuizPelajaran — Platform Game Kuis Edukasi Multi-Jenjang & Multi-Semester
 
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/)
-[![Tests](https://img.shields.io/badge/Tests-60%20Passed-brightgreen.svg)]()
-[![Target Client](https://img.shields.io/badge/Client-Apple%20iPad%201%20(iOS%205.1.1)%20%2B%20Modern%20Web-orange.svg)]()
-[![Database](https://img.shields.io/badge/Database-SQLite%20(WAL%20Mode)-lightgrey.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-69%20Passed-brightgreen.svg)]()
+[![Target Client](https://img.shields.io/badge/Client-Apple%20iPad%201%20(iOS%205.1.1)%20%2B%20Duel%20PWA-orange.svg)]()
+[![Database](https://img.shields.io/badge/Database-PostgreSQL%2016%20%2B%20SQLite%20Fallback-336791.svg)]()
 [![Customized for](https://img.shields.io/badge/School-SDIT%20Darul%20Hikmah-emerald.svg)]()
 
-**QuizPelajaran** adalah platform game kuis edukasi interaktif berbasis web yang dirancang khusus untuk memadukan **backend modern berperforma tinggi (.NET 8 Minimal API + SQLite)** dengan **antarmuka game ramah perangkat lawas (*Apple iPad 1 iOS 5.1.1 Safari*) maupun perangkat modern (PC, Tablet, Smartphone)**.
+**QuizPelajaran** adalah platform game kuis edukasi interaktif berbasis web yang dirancang khusus untuk memadukan **backend modern berperforma tinggi (.NET 8 Minimal API + PostgreSQL 16 / SQLite fallback + SignalR WebSocket)** dengan **antarmuka belajar siswa ramah perangkat lawas (*Apple iPad 1 iOS 5.1.1 Safari*) di `/quiz/`** serta **Arena Gamifikasi Duel Otak / Quiz Duel Modern & PWA di `/duel/`**.
 
 Aplikasi ini telah dikhususkan dan disesuaikan untuk kurikulum **SDIT Darul Hikmah**, mencakup mata pelajaran umum dan keislaman dengan struktur **Semester 1 (Ganjil)** dan **Semester 2 (Genap)**, serta dilengkapi **Bank Soal resmi berbobot 20 butir soal per bab (18 Pilihan Ganda + 2 Esai)**.
 
@@ -17,10 +17,11 @@ Aplikasi ini telah dikhususkan dan disesuaikan untuk kurikulum **SDIT Darul Hikm
 2. [Kurikulum & Struktur Bank Soal](#-kurikulum--struktur-bank-soal)
 3. [Arsitektur Teknis & Kompatibilitas iPad 1](#-arsitektur-teknis--kompatibilitas-ipad-1)
 4. [Mekanik Gameplay & Penilaian](#-mekanik-gameplay--penilaian)
-5. [Dashboard Admin (6 Modul Terpadu)](#-dashboard-admin-6-modul-terpadu)
-6. [Panduan Instalasi & Menjalankan Aplikasi](#-panduan-instalasi--menjalankan-aplikasi)
-7. [Deployment (Docker & Nginx)](#-deployment-docker--nginx)
-8. [Struktur Direktori Proyek](#-struktur-direktori-proyek)
+5. [Arena Gamifikasi Duel Otak / Quiz Duel (`/duel/`)](#-arena-gamifikasi-duel-otak--quiz-duel-duel)
+6. [Dashboard Admin (7 Modul Terpadu)](#-dashboard-admin-7-modul-terpadu)
+7. [Panduan Instalasi & Menjalankan Aplikasi](#-panduan-instalasi--menjalankan-aplikasi)
+8. [Deployment (Docker & Nginx)](#-deployment-docker--nginx)
+9. [Struktur Direktori Proyek](#-struktur-direktori-proyek)
 
 ---
 
@@ -86,7 +87,7 @@ Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
 | 14 | **Informatika (TIK) SD** *(Tambahan SDIT)* | Kelas 2 | 4 Bab | **80 Soal** | 18 PG + 2 Esai |
 | **TOTAL** | **14 Mata Pelajaran SDIT** *(11 Inti Kls 1–3 + 3 Tambahan Kls 2)* | **Kelas 1–3** | **144 Bab** | **2.880 Soal** | **18 PG + 2 Esai per Bab** |
 
-> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv), [seed_sd_tambahan.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_tambahan.csv) (**80 soal**), dan [seed_ilmu_umum.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_ilmu_umum.csv) (**1.200 soal Ilmu Umum — tepat 200 soal / 10 bab per kategori** untuk 6 kategori: *Pengetahuan Umum Nusantara & Dunia*, *Sains Populer & Antariksa*, *Sejarah & Geografi Dunia*, *Logika & Penalaran TPA*, *Literasi Digital & AI*, serta *Wawasan Kebangsaan TWK*). Seluruh **58 mata pelajaran/kategori** juga telah dilengkapi **contoh soal bergambar** (`42 gambar .jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1.
+> Data ini otomatis di-seed saat aplikasi pertama kali dijalankan via [seed_sd_kelas_1_3.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_kelas_1_3.csv), [seed_sd_tambahan.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_sd_tambahan.csv) (**80 soal**), [seed_ilmu_umum.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_ilmu_umum.csv) (**1.200 soal**), [seed_ilmu_umum_cerdas_cermat.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_ilmu_umum_cerdas_cermat.csv) (**277 soal Cerdas Cermat Pengetahuan Umum**), dan [seed_kontemporer_500.csv](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Api/Data/seed_kontemporer_500.csv) (**500 soal kontemporer & teori yang relevan saat ini**) — total **1.977 soal PG `UMUM` unik** siap untuk kuis profesional maupun **Arena Duel Otak** (100% dilengkapi pembahasan untuk **💡 Fakta Ajaib**). Seluruh mata pelajaran/kategori juga telah dilengkapi **contoh soal bergambar** (`42 gambar .jpg` maksimal lebar `600px`, ringan 11–41 KB di `wwwroot/quiz/img/`) yang 100% kompatibel dengan Safari iPad 1 iOS 5.1.1.
 
 ### Mode Akses Awal, Dashboard Ilmu Umum (Profesional 30 PG / 5 Menit) & Kenaikan Jenjang Otomatis
 * **2 Pilihan Awal**: Pengguna memilih antara **1. Akses Ilmu Umum** (`UMUM`) atau **2. Pelajaran Sekolah Berdasarkan Kelas** (`SD` 1–6, `SMP` 7–9, `SMA` 10–12).
@@ -109,9 +110,9 @@ Untuk menjamin kelancaran 100% pada **Apple iPad Generasi 1 (Safari iOS 5.1.1)**
   * Komunikasi API via `XMLHttpRequest` (AJAX) callback klasik.
   * **CSS Klasik Responsif**: Bebas dari `display: flex`, `display: grid`, CSS Variables (`var(--)`), `calc()`, dan satuan viewport `vw/vh`. Menggunakan layout fluid `float`, `margin`, dan persentase yang teruji aman.
   * Dilindungi oleh suite pengujian otomatis [Phase5LegacyClientAuditTests.cs](file:///c:/TEMP/VSCODE/QuizApp/QuizApp/src/QuizApp.Tests/Phase5LegacyClientAuditTests.cs).
-* **Backend (`/quiz/api/`)**:
-  * Dibangun dengan **ASP.NET Core .NET 8 Minimal API**.
-  * Database **SQLite** dengan `PRAGMA journal_mode = WAL;` dan `PRAGMA foreign_keys = ON;`.
+* **Backend (`/quiz/api/` & `/quiz/hubs/duel`)**:
+  * Dibangun dengan **ASP.NET Core .NET 8 Minimal API + SignalR WebSocket + Rate Limiting**.
+  * Database utama **PostgreSQL 16** (`Npgsql`, 18 tabel) dengan fallback otomatis **SQLite** (`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;`) untuk pengembangan lokal.
   * Optimasi gambar otomatis: file gambar yang diunggah dikonversi menjadi format `.jpg` dengan lebar maksimum 600px agar hemat memori RAM iPad 1 (256 MB).
 
 ---
@@ -128,7 +129,38 @@ Untuk menjamin kelancaran 100% pada **Apple iPad Generasi 1 (Safari iOS 5.1.1)**
    * **★★☆ 2 Bintang**: Nilai $70\% - 84\%$.
    * **★☆☆ 1 Bintang**: Nilai $50\% - 69\%$.
    * **☆☆☆ 0 Bintang**: Nilai $< 50\%$.
-   * **Hall of Fame**: Peringkat siswa diurutkan berdasarkan akumulasi perolehan **Bintang Terbanyak**, lalu **Total Skor Tertinggi**.
+   * **Hall of Fame Sekolah (`/quiz/api/hall-of-fame`)**: Peringkat siswa diurutkan berdasarkan akumulasi perolehan **Bintang Terbanyak**, lalu **Total Skor Tertinggi** (100% terisolasi dari data Duel Otak).
+
+---
+
+## ⚔️ Arena Gamifikasi Duel Otak / Quiz Duel (`/duel/`)
+
+Modul **Duel Otak** hadir sebagai klien modern responsif & installable **PWA** di `/duel/` khusus untuk pengguna terdaftar `UMUM` (terisolasi ketat dengan HTTP `403` untuk siswa `SD`/`SMP`/`SMA` selama `duel_allow_students = false`):
+* **Format 6 Ronde × 3 Soal PG (18 Soal Unik)**: Bergantian memilih kategori dari bank **1.977 soal PG `UMUM`** tanpa pengulangan soal. Timer dan opsi teracak disimpan di server (`duel_question_states`) sehingga refresh browser tidak mereset waktu.
+* **2 Mode Permainan**:
+  * **🛡️ Mode Klasik**: Adu kecerdasan & kecepatan murni (`+100` poin dasar + *Speed Bonus* `0–50`).
+  * **🎯 Mode Taktis (*Server-Authoritative Power-Ups*)**: 5 kartu strategi persisten (`50:50` [2×], `2× Poin` [1×], `+10 Detik` [1×], `Statistik Penonton` [1×], `Perisai` [1×]) + Bonus Ronde Sempurna (`+50`).
+* **Penilaian 3 Lapis & Anti-Exploit**:
+  1. **Skor Pertandingan** (*Base + Speed Bonus* + tie-breaker skor → jumlah benar → waktu tercepat).
+  2. **Elo Rating Kompetitif** (`K = 32/24`, divisi *Bronze → Grandmaster*, batas harian *Friendly Ranked* 3×/hari anti-win-trading, & *Bot Elo Cap* `1200`).
+  3. **XP, Level & 9 Lencana Pencapaian (*Achievements*)** yang membuka aksesoris & bingkai eksklusif Avatar.
+* **Modul Pembentukan Avatar SVG Modular**: 6 layer interaktif (*Kulit, Rambut/Hijab/Topi, Mata, Mulut, Aksesoris, Pakaian/Latar & Bingkai Divisi*), 12 preset cepat, tombol acak, dan item *unlockable* — bebas aset gambar berat dan tampil seragam di seluruh halaman.
+* **Hall of Fame Khusus Duel Otak (`/quiz/api/duel/hall-of-fame`)**: 5 kategori (*Grandmaster Elo, Raja Klasik, Raja Taktis, Unstoppable & Perfectionist, Lingkaran Teman*) × 3 periode (*Sepanjang Masa, 7 Hari, 30 Hari*), Podium Top 3, kartu `myStanding`, dan **Arsip Legenda Musiman** (`duel_hall_of_fame_seasons` + lencana `SEASON_CHAMPION`).
+* **Real-Time SignalR (`/quiz/hubs/duel`) & Background Workers**: Tantangan instan, pembaruan skor live, status teman online, 6 *Quick Emotes* non-toksik, *grace period* 20 detik, Matchmaking otomatis (pelebaran jendela Elo + fallback **10 Persona Bot AI** setelah 12 detik), serta penyelesaian WO otomatis saat duel kedaluwarsa.
+* **💡 Fakta Ajaib**: Edukasi singkat yang muncul setelah setiap soal dijawab (anti-bocoran sebelum submit).
+
+---
+
+## 🛡️ Dashboard Admin (7 Modul Terpadu)
+
+Tersedia di `/quiz/admin/` (login wajib `username` + `password`):
+1. **Pengelolaan User** (termasuk badge Elo Duel & tombol **Reset Duel** tercatat di Audit Trail).
+2. **Audit Trail** (dilengkapi 3 grafik SVG interaktif & filter `DUEL`, `ARCHIVE_HOF`, `RESET_DUEL_RATING`).
+3. **Konfigurasi Aplikasi** (pengaturan umum, kebijakan Ilmu Umum, dan seluruh 13 kebijakan **Duel Otak**).
+4. **Import & Export Massal** (`.xlsx`, `.csv`, `.zip` gambar + kolom `fun_fact`).
+5. **Master Data Quiz** (Jenjang, Mata Pelajaran, Bab Semester).
+6. **Bank Soal Data Quiz** (termasuk editor & status **💡 Fakta Ajaib** + auto-optimize gambar iPad 1).
+7. **Monitoring Duel & Moderasi Hall of Fame Duel** (KPI live Duel, daftar pertandingan berpagination, pemicu manual arsip juara musiman, serta statistik seluruh **18 tabel PostgreSQL/SQLite**).
 
 ---
 
@@ -148,15 +180,16 @@ Untuk menjamin kelancaran 100% pada **Apple iPad Generasi 1 (Safari iOS 5.1.1)**
    ```bash
    dotnet test ./src/QuizApp.sln
    ```
-   *(Seluruh 60 pengujian harus berstatus `Passed`)*
+   *(Seluruh 69 pengujian — termasuk SQLite, PostgreSQL 16 via `QUIZAPP_TEST_PG_CONN`, SignalR WebSocket, dan audit iPad 1 — harus berstatus `Passed`)*
 3. **Jalankan Aplikasi Web**:
    ```bash
    cd src/QuizApp.Api
    dotnet run
    ```
 4. **Buka Aplikasi di Browser**:
-   * **Game Client Siswa**: [http://localhost:1736/quiz/](http://localhost:1736/quiz/) *(atau port `3388` via Docker Nginx)*
-   * **Dashboard Admin**: [http://localhost:1736/quiz/admin/](http://localhost:1736/quiz/admin/) 
+   * **Game Client Siswa & Ilmu Umum (iPad 1 Safe)**: [http://localhost:1736/quiz/](http://localhost:1736/quiz/) *(atau port `3388` via Docker Nginx)*
+   * **Arena Duel Otak & PWA (Modern Web)**: [http://localhost:1736/duel/](http://localhost:1736/duel/) *(atau port `3388` via Docker Nginx)*
+   * **Dashboard Admin (7 Modul)**: [http://localhost:1736/quiz/admin/](http://localhost:1736/quiz/admin/) 
 ---
 
 ## 🐳 Deployment (Docker & Nginx)
@@ -192,14 +225,16 @@ QuizApp/
 │   ├── Dev_Step.md
 │   └── master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md
 ├── src/
-│   ├── QuizApp.Api/                                           # Proyek Web API (.NET 8)
-│   │   ├── Data/                                              # Skema SQLite, Seeder, & seed_sd_kelas_1_3.csv
-│   │   ├── Endpoints/                                         # Minimal API endpoints (Auth, Play, Admin, dll)
-│   │   ├── Services/                                          # Business logic (LifeService, QuizEvaluator, dll)
-│   │   └── wwwroot/                                           # Aset statis client
-│   │       ├── quiz/                                          # Client game legacy-safe (ES5 & CSS murni)
-│   │       └── quiz/admin/                                    # Dashboard admin modern
-│   ├── QuizApp.Tests/                                         # Suite pengujian unit & integrasi (60 tes)
+│   ├── QuizApp.Api/                                           # Proyek Web API (.NET 8 + SignalR)
+│   │   ├── Data/                                              # Skema 18 tabel PG16/SQLite, Seeder & 5 CSV seed
+│   │   ├── Endpoints/                                         # Minimal API (Auth, Play, Social, Duel, DuelHoF, Admin)
+│   │   ├── Hubs/                                              # SignalR DuelHub (/quiz/hubs/duel)
+│   │   ├── Services/                                          # Business logic (Duel, Elo, Bot, Avatar, HoF, Workers)
+│   │   └── wwwroot/                                           # Aset statis client (100% bebas CDN luar)
+│   │       ├── duel/                                          # Klien modern & PWA Duel Otak + Avatar SVG + SignalR Lite
+│   │       ├── quiz/                                          # Client game legacy-safe (ES5 & CSS murni iPad 1)
+│   │       └── quiz/admin/                                    # Dashboard admin modern (7 modul)
+│   ├── QuizApp.Tests/                                         # Suite pengujian otomatis Phase1–Phase11 (69 tes)
 │   └── QuizApp.sln
 ├── docker-compose.yml
 ├── Dockerfile
