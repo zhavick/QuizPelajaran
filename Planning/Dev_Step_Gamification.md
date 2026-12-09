@@ -218,9 +218,9 @@
    * **Guard Ketat:** Menggunakan `RequireDuelEligible` sehingga 100% terpisah dari `/quiz/api/hall-of-fame` (Hall of Fame Sekolah untuk siswa `SD`/`SMP`/`SMA`).
 
 ### Checklist Selesai Fase G5
-- [ ] Seluruh 5 kategori (`elo`, `classic`, `tactical`, `streak`, `friends`) × 3 periode (`all`, `weekly`, `monthly`) mengembalikan urutan akurat dan `myStanding` yang benar di PostgreSQL 16.
-- [ ] Arsip juara musiman tersimpan idempoten di `duel_hall_of_fame_seasons` dan membuka lencana/bingkai juara.
-- [ ] Hall of Fame Sekolah (`/quiz/api/hall-of-fame`) tidak berubah dan tidak tercampur data Duel.
+- [x] Seluruh 5 kategori (`elo`, `classic`, `tactical`, `streak`, `friends`) × 3 periode (`all`, `weekly`, `monthly`) mengembalikan urutan akurat dan `myStanding` yang benar di PostgreSQL 16.
+- [x] Arsip juara musiman tersimpan idempoten di `duel_hall_of_fame_seasons` dan membuka lencana/bingkai juara.
+- [x] Hall of Fame Sekolah (`/quiz/api/hall-of-fame`) tidak berubah dan tidak tercampur data Duel.
 
 ---
 
@@ -255,9 +255,9 @@
    * Tambahkan `location /quiz/hubs/` dengan `Upgrade`, `Connection "upgrade"`, `proxy_read_timeout 3600s` serta routing `/duel/`.
 
 ### Checklist Selesai Fase G6
-- [ ] Dua klien online menerima tantangan, skor ronde, dan Quick Emotes secara real-time (< 500 ms) lewat `/quiz/hubs/duel`.
-- [ ] Quick Match memasangkan 2 pemain acak atau jatuh ke Bot AI setelah 12 detik; duel expired otomatis WO.
-- [ ] `Deployment/nginx.conf` valid dan meneruskan WebSocket dengan benar.
+- [x] Dua klien online menerima tantangan, skor ronde, dan Quick Emotes secara real-time (< 500 ms) lewat `/quiz/hubs/duel`.
+- [x] Quick Match memasangkan 2 pemain acak atau jatuh ke Bot AI setelah 12 detik; duel expired otomatis WO.
+- [x] `Deployment/nginx.conf` valid dan meneruskan WebSocket dengan benar.
 
 ---
 

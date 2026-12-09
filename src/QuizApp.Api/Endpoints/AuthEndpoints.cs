@@ -10,8 +10,8 @@ public static class AuthEndpoints
     public static void Map(WebApplication app)
     {
         app.MapGet("/quiz/api/config/public", GetPublicConfig);
-        app.MapPost("/quiz/api/auth/register", Register);
-        app.MapPost("/quiz/api/auth/login", Login);
+        app.MapPost("/quiz/api/auth/register", Register).RequireRateLimiting("auth");
+        app.MapPost("/quiz/api/auth/login", Login).RequireRateLimiting("auth");
         app.MapGet("/quiz/api/profile", GetProfile);
         app.MapGet("/quiz/api/profile/stats", GetProfileStats);
         app.MapPut("/quiz/api/profile/school", UpdateSchoolProfile);

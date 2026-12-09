@@ -15,9 +15,9 @@ public static class SocialEndpoints
         app.MapGet("/quiz/api/social/avatar/catalog", GetAvatarCatalog);
         app.MapPut("/quiz/api/social/avatar", UpdateAvatar);
 
-        app.MapGet("/quiz/api/social/users/search", SearchUsers);
+        app.MapGet("/quiz/api/social/users/search", SearchUsers).RequireRateLimiting("social_search");
         app.MapGet("/quiz/api/social/friends", GetFriends);
-        app.MapPost("/quiz/api/social/friends/request", SendFriendRequest);
+        app.MapPost("/quiz/api/social/friends/request", SendFriendRequest).RequireRateLimiting("social_search");
         app.MapPost("/quiz/api/social/friends/{id:long}/accept", AcceptFriendRequest);
         app.MapPost("/quiz/api/social/friends/{id:long}/decline", DeclineFriendRequest);
         app.MapDelete("/quiz/api/social/friends/{id:long}", RemoveFriend);
@@ -51,12 +51,12 @@ public static class SocialEndpoints
         return Results.Ok(new { query = q ?? "", users = list });
     }
 
-    private static IResult GetFriends(HttpRequest req, Db db, TokenService tokens)
+    private static IResult GetFriends(HttpRequest req, Db db, TokenService tokens, PresenceTracker presence)
     {
         var (user, err) = AuthHelper.RequireDuelEligible(req, db, tokens);
         if (err != null) return err;
 
-        return Results.Ok(SocialService.GetFriendsOverview(db, user!.L("id")));
+        return Results.Ok(SocialService.GetFriendsOverview(db, user!.L("id"), presence));
     }
 
     private static IResult SendFriendRequest(HttpRequest req, FriendRequestCreate body, Db db, TokenService tokens, IClock clock)

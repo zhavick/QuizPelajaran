@@ -1,5 +1,8 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using QuizApp.Api.Data;
 using QuizApp.Api.Endpoints;
+using QuizApp.Api.Hubs;
 using QuizApp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -78,6 +81,74 @@ builder.Services.AddSingleton<QuizSessionStore>();
 builder.Services.AddSingleton(imageService);
 builder.Services.AddSingleton(importExportService);
 
+// Fase G6: SignalR Real-Time, Presence Tracker, Notifier, Background Worker & Rate Limiter
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<PresenceTracker>();
+builder.Services.AddSingleton<DuelRealtimeNotifier>();
+builder.Services.AddSingleton<DuelBackgroundWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DuelBackgroundWorker>());
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            error = "Terlalu banyak permintaan dalam waktu singkat. Coba lagi beberapa detik.",
+            code = "RATE_LIMITED"
+        }, ct);
+    };
+
+    static string PartitionKey(HttpContext httpCtx)
+    {
+        var tok = AuthHelper.ExtractToken(httpCtx.Request);
+        if (!string.IsNullOrWhiteSpace(tok)) return "tok:" + tok;
+        return "ip:" + (httpCtx.Connection.RemoteIpAddress?.ToString() ?? "local");
+    }
+
+    options.AddPolicy("auth", httpCtx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            "auth:" + (httpCtx.Connection.RemoteIpAddress?.ToString() ?? "local"),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("duel_challenge", httpCtx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            "chal:" + PartitionKey(httpCtx),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("social_search", httpCtx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            "soc:" + PartitionKey(httpCtx),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 45,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("duel_answer", httpCtx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            "ans:" + PartitionKey(httpCtx),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
 var app = builder.Build();
 
 // Redirect eksplisit tanpa trailing slash agar tidak bentrok dengan UseDefaultFiles() pada /quiz/ dan /quiz/admin/
@@ -94,8 +165,15 @@ app.Use(async (ctx, next) =>
         ctx.Response.Redirect("/quiz/admin/");
         return;
     }
+    if (string.Equals(p, "/duel", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Redirect("/duel/");
+        return;
+    }
     await next();
 });
+
+app.UseRateLimiter();
 
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
@@ -120,7 +198,11 @@ PlayEndpoints.Map(app);
 HallOfFameEndpoints.Map(app);
 SocialEndpoints.Map(app);
 DuelEndpoints.Map(app);
+DuelHallOfFameEndpoints.Map(app);
 AdminEndpoints.Map(app);
+
+// Fase G6: SignalR Hub Real-Time Duel Otak
+app.MapHub<DuelHub>("/quiz/hubs/duel");
 
 // Health check & status fondasi database
 app.MapGet("/quiz/api/health", (Db database) =>

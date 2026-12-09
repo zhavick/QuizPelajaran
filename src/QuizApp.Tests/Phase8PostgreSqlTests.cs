@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Text;
 using System.Text.Json;
 using QuizApp.Api.Data;
 
@@ -226,6 +228,34 @@ public class Phase8PostgreSqlTests
             // Setelah Ronde 1 selesai, Bot AI otomatis melengkapi ronde 1 & lanjut ke Ronde 2 di PostgreSQL 16!
             var pgMatchAfterR1 = await umumHttp.GetFromJsonAsync<JsonElement>($"/quiz/api/duel/{pgMatchId}");
             Assert.Equal(2, pgMatchAfterR1.GetProperty("currentRound").GetInt32());
+
+            // 3d. Verifikasi Fase G5 & G6 di PostgreSQL 16: Hall of Fame Duel (5 kategori + /me + /seasons + Isolasi Siswa) & SignalR Hub WebSocket
+            Assert.Equal(HttpStatusCode.Forbidden, (await studentHttp.GetAsync("/quiz/api/duel/hall-of-fame")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await umumHttp.PostAsync($"/quiz/api/duel/{pgMatchId}/forfeit", null)).StatusCode);
+
+            foreach (var cat in new[] { "elo", "classic", "tactical", "streak", "friends" })
+            {
+                var catRes = await umumHttp.GetAsync($"/quiz/api/duel/hall-of-fame?category={cat}&period=all");
+                Assert.Equal(HttpStatusCode.OK, catRes.StatusCode);
+            }
+            var pgHofMe = await umumHttp.GetFromJsonAsync<JsonElement>("/quiz/api/duel/hall-of-fame/me");
+            Assert.Equal(1, pgHofMe.GetProperty("losses").GetInt32());
+
+            var pgHofSeasons = await umumHttp.GetAsync("/quiz/api/duel/hall-of-fame/seasons?periodType=monthly");
+            Assert.Equal(HttpStatusCode.OK, pgHofSeasons.StatusCode);
+
+            using (var wsPg = new ClientWebSocket())
+            {
+                wsPg.Options.Proxy = null;
+                await wsPg.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/quiz/hubs/duel?access_token={Uri.EscapeDataString(umumToken)}"), CancellationToken.None);
+                var hsBytes = Encoding.UTF8.GetBytes("{\"protocol\":\"json\",\"version\":1}\u001e");
+                await wsPg.SendAsync(hsBytes, WebSocketMessageType.Text, true, CancellationToken.None);
+                var buf = new byte[1024];
+                var rcv = await wsPg.ReceiveAsync(buf, CancellationToken.None);
+                Assert.Equal(WebSocketMessageType.Text, rcv.MessageType);
+                Assert.Contains("{}", Encoding.UTF8.GetString(buf, 0, rcv.Count));
+                await wsPg.CloseAsync(WebSocketCloseStatus.NormalClosure, "ok", CancellationToken.None);
+            }
 
             // 4. Admin login wajib username + password -> Database Stats (PostgreSQL) & Audit Trail Charts
             var admMissingUser = await http.PostAsJsonAsync("/quiz/api/admin/login", new { password = "admin123" });

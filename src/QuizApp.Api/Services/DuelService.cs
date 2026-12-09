@@ -1402,6 +1402,289 @@ public static class DuelService
             conn, tx, uid, mode, outcome > 0, streak, perfectRounds, newRating, usedPowerup, nowUtc);
     }
 
+    // ==================== 8. HELPER SIGNALR HUB & BACKGROUND WORKER (FASE G6) ====================
+
+    public sealed record QueueMatchResult(
+        long MatchId,
+        long Player1Id,
+        long? Player2Id,
+        string Mode,
+        string MatchType,
+        string OpponentName,
+        bool IsBot);
+
+    public sealed record ExpiredMatchResult(
+        long MatchId,
+        long Player1Id,
+        long? Player2Id,
+        string FinalStatus,
+        int WinnerSlot,
+        long? WinnerId);
+
+    public static (long Player1Id, long Player2Id) GetMatchParticipantIds(Db db, long matchId)
+    {
+        using var conn = db.Open();
+        var m = conn.QueryOne("SELECT player1_id, player2_id FROM duel_matches WHERE id=@matchId", new { matchId });
+        if (m == null) return (0, 0);
+        var p1 = m.L("player1_id");
+        var p2 = m.TryGetValue("player2_id", out var p2v) && p2v != null ? Convert.ToInt64(p2v) : 0L;
+        return (p1, p2);
+    }
+
+    /// <summary>
+    /// Loop Matchmaking Worker (Fase G6):
+    /// Pasangkan 2 pemain pada antrean dengan jendela Elo ±150 melebar +100 setiap 5 detik,
+    /// atau fallback otomatis ke Bot AI setelah menunggu >= duel_bot_wait_seconds (default 12 detik).
+    /// </summary>
+    public static List<QueueMatchResult> ProcessMatchmakingQueue(Db db, DateTime nowUtc)
+    {
+        var results = new List<QueueMatchResult>();
+        var roundsCount = Math.Clamp(AppSettingsService.GetInt(db, "duel_rounds_count", 6), 2, 12);
+        var qPerRound = Math.Clamp(AppSettingsService.GetInt(db, "duel_questions_per_round", 3), 1, 5);
+        var secPerQ = Math.Clamp(AppSettingsService.GetInt(db, "duel_seconds_per_question", 20), 10, 120);
+        var timeoutHours = Math.Clamp(AppSettingsService.GetInt(db, "duel_turn_timeout_hours", 48), 1, 168);
+        var botWaitSec = Math.Clamp(AppSettingsService.GetInt(db, "duel_bot_wait_seconds", 12), 3, 120);
+
+        using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
+
+        var queued = conn.Query(
+            """
+            SELECT q.user_id, q.education_level, q.mode, q.rating, q.enqueued_at, u.full_name
+            FROM duel_matchmaking_queue q
+            JOIN users u ON u.id = q.user_id
+            ORDER BY q.enqueued_at ASC, q.id ASC
+            """,
+            tx: tx);
+
+        if (queued.Count == 0)
+        {
+            tx.Commit();
+            return results;
+        }
+
+        var consumed = new HashSet<long>();
+        var nowStr = LifeService.Format(nowUtc);
+        var expiresStr = LifeService.Format(nowUtc.AddHours(timeoutHours));
+
+        // 1) Pasangkan pasangan manusia yang kompatibel dengan jendela Elo yang melebar seiring waktu tunggu
+        for (var i = 0; i < queued.Count; i++)
+        {
+            var a = queued[i];
+            var uidA = a.L("user_id");
+            if (consumed.Contains(uidA)) continue;
+
+            var modeA = a.S("mode");
+            var lvlA = a.S("education_level");
+            var ratingA = a.I("rating");
+            var waitA = Math.Max(0, (nowUtc - LifeService.Parse(a.S("enqueued_at"))).TotalSeconds);
+            var windowA = 150 + ((int)(waitA / 5.0) * 100);
+
+            int bestIdx = -1;
+            int bestDiff = int.MaxValue;
+
+            for (var j = i + 1; j < queued.Count; j++)
+            {
+                var b = queued[j];
+                var uidB = b.L("user_id");
+                if (consumed.Contains(uidB)) continue;
+                if (b.S("mode") != modeA || b.S("education_level") != lvlA) continue;
+
+                var ratingB = b.I("rating");
+                var waitB = Math.Max(0, (nowUtc - LifeService.Parse(b.S("enqueued_at"))).TotalSeconds);
+                var windowB = 150 + ((int)(waitB / 5.0) * 100);
+                var maxWindow = Math.Max(windowA, windowB);
+                var diff = Math.Abs(ratingA - ratingB);
+
+                if (diff <= maxWindow && diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestIdx = j;
+                }
+            }
+
+            if (bestIdx >= 0)
+            {
+                var b = queued[bestIdx];
+                var uidB = b.L("user_id");
+                var offered = PickOfferedSubjects(conn, tx, lvlA, qPerRound, excludeSubjectId: null);
+                if (offered.Length == 0) continue;
+
+                var powerupsJson = modeA == "tactical"
+                    ? JsonSerializer.Serialize(PowerupInventory.CreateTacticalDefault(), JsonOpts)
+                    : JsonSerializer.Serialize(PowerupInventory.CreateEmpty(), JsonOpts);
+
+                var matchId = conn.Insert(
+                    """
+                    INSERT INTO duel_matches
+                        (mode, match_type, is_ranked, education_level, player1_id, player2_id, bot_profile_json,
+                         status, total_rounds, questions_per_round, seconds_per_question, current_round, current_turn_slot,
+                         p1_powerups_json, p2_powerups_json, expires_at, created_at)
+                    VALUES
+                        (@modeA, 'realtime', 1, @lvlA, @uidA, @uidB, NULL,
+                         'in_progress', @roundsCount, @qPerRound, @secPerQ, 1, 1,
+                         @powerupsJson, @powerupsJson, @expiresStr, @nowStr)
+                    """,
+                    new { modeA, lvlA, uidA, uidB, roundsCount, qPerRound, secPerQ, powerupsJson, expiresStr, nowStr }, tx);
+
+                conn.Exec(
+                    """
+                    INSERT INTO duel_rounds (match_id, round_number, chooser_slot, offered_subject_ids_json, started_at)
+                    VALUES (@matchId, 1, 1, @offeredJson, @nowStr)
+                    """,
+                    new { matchId, offeredJson = JsonSerializer.Serialize(offered), nowStr }, tx);
+
+                conn.Exec("DELETE FROM duel_matchmaking_queue WHERE user_id IN (@uidA, @uidB)", new { uidA, uidB }, tx);
+                consumed.Add(uidA);
+                consumed.Add(uidB);
+
+                results.Add(new QueueMatchResult(matchId, uidA, uidB, modeA, "realtime", b.S("full_name"), false));
+            }
+        }
+
+        // 2) Fallback ke Bot AI untuk pemain yang menunggu >= duel_bot_wait_seconds
+        foreach (var q in queued)
+        {
+            var uid = q.L("user_id");
+            if (consumed.Contains(uid)) continue;
+
+            var waited = (nowUtc - LifeService.Parse(q.S("enqueued_at"))).TotalSeconds;
+            if (waited < botWaitSec) continue;
+
+            var mode = q.S("mode");
+            var lvl = q.S("education_level");
+            var rating = q.I("rating") > 0 ? q.I("rating") : 1000;
+            var offered = PickOfferedSubjects(conn, tx, lvl, qPerRound, excludeSubjectId: null);
+            if (offered.Length == 0) continue;
+
+            var bot = DuelBotService.PickForRating(rating);
+            var botJson = DuelBotService.SerializeBot(bot);
+            var powerupsJson = mode == "tactical"
+                ? JsonSerializer.Serialize(PowerupInventory.CreateTacticalDefault(), JsonOpts)
+                : JsonSerializer.Serialize(PowerupInventory.CreateEmpty(), JsonOpts);
+
+            var matchId = conn.Insert(
+                """
+                INSERT INTO duel_matches
+                    (mode, match_type, is_ranked, education_level, player1_id, player2_id, bot_profile_json,
+                     status, total_rounds, questions_per_round, seconds_per_question, current_round, current_turn_slot,
+                     p1_powerups_json, p2_powerups_json, expires_at, created_at)
+                VALUES
+                    (@mode, 'bot', 1, @lvl, @uid, NULL, @botJson,
+                     'in_progress', @roundsCount, @qPerRound, @secPerQ, 1, 1,
+                     @powerupsJson, @powerupsJson, @expiresStr, @nowStr)
+                """,
+                new { mode, lvl, uid, botJson, roundsCount, qPerRound, secPerQ, powerupsJson, expiresStr, nowStr }, tx);
+
+            conn.Exec(
+                """
+                INSERT INTO duel_rounds (match_id, round_number, chooser_slot, offered_subject_ids_json, started_at)
+                VALUES (@matchId, 1, 1, @offeredJson, @nowStr)
+                """,
+                new { matchId, offeredJson = JsonSerializer.Serialize(offered), nowStr }, tx);
+
+            conn.Exec("DELETE FROM duel_matchmaking_queue WHERE user_id=@uid", new { uid }, tx);
+            consumed.Add(uid);
+
+            results.Add(new QueueMatchResult(matchId, uid, null, mode, "bot", bot.Name, true));
+        }
+
+        tx.Commit();
+        return results;
+    }
+
+    /// <summary>
+    /// Loop Expiry & WO Worker (Fase G6):
+    /// - Tantangan waiting_accept yang kadaluarsa -> status='expired'.
+    /// - Duel in_progress yang kadaluarsa -> diselesaikan otomatis sebagai WO (Walkover) dan update Elo/XP.
+    /// </summary>
+    public static List<ExpiredMatchResult> ProcessExpiredMatches(Db db, DateTime nowUtc)
+    {
+        var results = new List<ExpiredMatchResult>();
+        var nowStr = LifeService.Format(nowUtc);
+
+        using var conn = db.Open();
+        using var tx = conn.BeginTransaction();
+
+        var expiredInvites = conn.Query(
+            """
+            SELECT id, player1_id, player2_id
+            FROM duel_matches
+            WHERE status = 'waiting_accept' AND expires_at <= @nowStr
+            """,
+            new { nowStr }, tx);
+
+        foreach (var inv in expiredInvites)
+        {
+            var mId = inv.L("id");
+            var p1 = inv.L("player1_id");
+            var p2 = inv.TryGetValue("player2_id", out var p2v) && p2v != null ? (long?)Convert.ToInt64(p2v) : null;
+            conn.Exec(
+                "UPDATE duel_matches SET status='expired', finished_at=@nowStr WHERE id=@mId",
+                new { nowStr, mId }, tx);
+            results.Add(new ExpiredMatchResult(mId, p1, p2, "expired", 0, null));
+        }
+
+        var expiredActive = conn.Query(
+            """
+            SELECT *
+            FROM duel_matches
+            WHERE status = 'in_progress' AND expires_at <= @nowStr
+            """,
+            new { nowStr }, tx);
+
+        foreach (var m in expiredActive)
+        {
+            var mId = m.L("id");
+            var p1 = m.L("player1_id");
+            var p2 = m.TryGetValue("player2_id", out var p2v) && p2v != null ? (long?)Convert.ToInt64(p2v) : null;
+            var curRound = m.I("current_round");
+            var rRow = conn.QueryOne(
+                "SELECT chooser_slot, chosen_subject_id, p1_completed, p2_completed FROM duel_rounds WHERE match_id=@mId AND round_number=@curRound",
+                new { mId, curRound }, tx);
+
+            int winnerSlot;
+            if (m.S("match_type") == "bot")
+            {
+                // Jika duel melawan Bot timeout, pemain manusia (slot 1) tidak menyelesaikan giliran -> Bot (slot 2) menang WO
+                winnerSlot = 2;
+            }
+            else if (rRow != null)
+            {
+                var hasSubject = rRow.TryGetValue("chosen_subject_id", out var cs) && cs != null;
+                var p1Done = rRow.I("p1_completed") == 1;
+                var p2Done = rRow.I("p2_completed") == 1;
+                if (!hasSubject)
+                {
+                    winnerSlot = rRow.I("chooser_slot") == 1 ? 2 : 1;
+                }
+                else if (p1Done && !p2Done)
+                {
+                    winnerSlot = 1;
+                }
+                else if (p2Done && !p1Done)
+                {
+                    winnerSlot = 2;
+                }
+                else
+                {
+                    winnerSlot = m.I("current_turn_slot") == 1 ? 2 : 1;
+                }
+            }
+            else
+            {
+                winnerSlot = m.I("current_turn_slot") == 1 ? 2 : 1;
+            }
+
+            FinalizeMatchInternal(db, conn, tx, m, forcedWinnerSlot: winnerSlot, nowUtc);
+            long? winnerId = winnerSlot == 1 ? p1 : (winnerSlot == 2 ? p2 : null);
+            results.Add(new ExpiredMatchResult(mId, p1, p2, "finished", winnerSlot, winnerId));
+        }
+
+        tx.Commit();
+        return results;
+    }
+
     // ==================== HELPER INTERNAL ====================
 
     private static int GetParticipantSlot(Dictionary<string, object?> m, long userId)

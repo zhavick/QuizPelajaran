@@ -171,7 +171,7 @@ public static class SocialService
         }).ToList();
     }
 
-    public static object GetFriendsOverview(Db db, long currentUserId)
+    public static object GetFriendsOverview(Db db, long currentUserId, PresenceTracker? presence = null)
     {
         using var conn = db.Open();
         var rows = conn.Query(
@@ -239,6 +239,7 @@ public static class SocialService
                 duelLosses = r.I("duel_losses"),
                 duelDraws = r.I("duel_draws"),
                 duelStreak = r.I("duel_streak"),
+                isOnline = presence?.IsOnline(otherId) ?? false,
                 headToHead = new
                 {
                     myWins = rec.MyWins,
