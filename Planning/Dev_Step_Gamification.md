@@ -1,5 +1,6 @@
 # Tahapan Pengembangan (Development Steps): Gamification & Duel Otak
 
+> **Status:** ✅ Selesai 100% (Fase G1 s.d. Fase G9 — 69/69 Pengujian Lulus di SQLite & PostgreSQL 16 + Validasi Live 3 Kontainer Docker Port `3388`)  
 **Dokumen Referensi:** [Gamification.md](./Gamification.md) & [Dev_Step.md](./Dev_Step.md)  
 **Target Database:** PostgreSQL 16 (`Npgsql 8.0.5`) — dengan fallback SQLite untuk pengujian lokal tanpa Docker  
 **Target Klien Mode Duel:** Browser Modern Mobile/Desktop + PWA (`/duel/`) — siap dikonsumsi Mobile App (Android/Flutter) via API & SignalR Hub yang sama  
@@ -327,9 +328,10 @@
 **Tujuan:** Memverifikasi seluruh fitur gamifikasi, Avatar Builder, Duel Klasik/Taktis, Hall of Fame Duel, dan SignalR real-time di **PostgreSQL 16** dan Docker Compose tanpa regresi pada mode siswa.
 
 ### Target File
+* `src/QuizApp.Tests/Phase8PostgreSqlTests.cs` *(diperluas untuk verifikasi PG16 Fase G1–G8 + SignalR WebSocket)*
 * `src/QuizApp.Tests/Phase9SocialAndAvatarTests.cs` *(baru)*
-* `src/QuizApp.Tests/Phase10DuelEngineAndHallOfFameTests.cs` *(baru)*
-* `src/QuizApp.Tests/Phase11SignalRAndPostgresDuelTests.cs` *(baru)*
+* `src/QuizApp.Tests/Phase10DuelEngineAndTacticalTests.cs` *(baru)*
+* `src/QuizApp.Tests/Phase11HallOfFameAndSignalRTests.cs` *(baru)*
 * `Deployment/DEPLOY_DOCKER.md` & `README.md`
 
 ### Langkah Pengerjaan

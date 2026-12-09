@@ -91,7 +91,7 @@ Setiap bab memiliki bobot akademis standar **20 butir soal per bab**:
 
 ### Mode Akses Awal, Dashboard Ilmu Umum (Profesional 30 PG / 5 Menit) & Kenaikan Jenjang Otomatis
 * **2 Pilihan Awal**: Pengguna memilih antara **1. Akses Ilmu Umum** (`UMUM`) atau **2. Pelajaran Sekolah Berdasarkan Kelas** (`SD` 1–6, `SMP` 7–9, `SMA` 10–12).
-* **Dashboard Ilmu Umum Profesional**: Akun `UMUM` langsung masuk tanpa form sekolah/wali kelas ke halaman khusus berisi **Informasi Aturan & Kebijakan**, **Statistik Nilai Pribadi**, dan **List Kategori Ilmu Umum** (**1.200 soal 100% Pilihan Ganda profesional/dewasa tanpa esai** — 200 soal per kategori).
+* **Dashboard Ilmu Umum Profesional**: Akun `UMUM` langsung masuk tanpa form sekolah/wali kelas ke halaman khusus berisi **Informasi Aturan & Kebijakan**, **Statistik Nilai Pribadi**, pintasan **⚔️ Arena Duel Otak**, dan **List Kategori Ilmu Umum** (**1.977 soal 100% Pilihan Ganda profesional/dewasa tanpa esai** di 7 kategori).
 * **Sesi 30 / 50 / 70 Soal PG + Pengali Bintang + Timer 5 Menit & Toggle Topik Admin**:
   * Admin mengatur `umum_show_topics` (`false` = 1 topik umum acak penuh seluruh kategori; `true` = tampilkan topik spesifik dan kuis fokus pada topik terpilih).
   * User bebas memilih **30 Soal (`1×` maks 3★)**, **50 Soal (`2×` maks 6★)**, atau **70 Soal (`3×` maks 9★)** — semakin besar jumlah soal, semakin cepat mengumpulkan bintang!
@@ -210,20 +210,25 @@ Aplikasi akan aktif di port `3388`.
 
 ```text
 QuizApp/
-├── BankSoal/                                                  # Master data dan template bank soal
-│   ├── bank_soal_sdit_darul_hikmah_2880_soal_20_per_bab.csv   # Bank soal master 2.880 butir (20/bab)
+├── BankSoal/                                                  # Master data dan template bank soal (5.225 soal ter-seed)
+│   ├── bank_soal_sdit_darul_hikmah_2880_soal_20_per_bab.csv   # Bank soal master SDIT 2.880 butir (20/bab)
 │   ├── bank_soal_sdit_darul_hikmah_kelas_2_lengkap_1120_soal.csv # Paket lengkap 14 mapel Kelas 2 (1.120 soal)
 │   ├── bank_soal_tambahan_arab_senirupa_inggris_pjok_80_soal.csv # Paket 80 soal Bahasa Arab, Seni Rupa, Inggris & PJOK
 │   ├── bank_soal_pancasila_dan_plbj_480_soal.csv              # Bank soal khusus Pancasila & PLBJ (480 butir)
 │   ├── bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv        # Bank soal sampel Kelas 1 (160 butir)
+│   ├── bank_soal_ilmu_umum_1200_soal.csv                      # Bank soal Ilmu Umum dasar (1.200 PG)
+│   ├── bank_soal_ilmu_umum_cerdas_cermat_277_soal.csv         # Bank soal Cerdas Cermat Pengetahuan Umum (277 PG)
+│   ├── bank_soal_ilmu_umum_kontemporer_500_soal.csv           # Bank soal Kontemporer & Teori Modern UMUM (500 PG)
 │   ├── template_kosong_bank_soal.csv                          # Template kosong untuk guru
-│   └── README.md                                              # Panduan pengisian bank soal
+│   └── README.md                                              # Panduan pengisian & import bank soal (+ fun_fact)
 ├── Deployment/                                                # Konfigurasi deployment & panduan Docker
 │   ├── DEPLOY_DOCKER.md
 │   └── nginx.conf
-├── Planning/                                                  # Dokumen perencanaan & master plan
+├── Planning/                                                  # Dokumen perencanaan, master plan & gamifikasi
+│   ├── master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md
 │   ├── Dev_Step.md
-│   └── master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md
+│   ├── Gamification.md
+│   └── Dev_Step_Gamification.md
 ├── src/
 │   ├── QuizApp.Api/                                           # Proyek Web API (.NET 8 + SignalR)
 │   │   ├── Data/                                              # Skema 18 tabel PG16/SQLite, Seeder & 5 CSV seed

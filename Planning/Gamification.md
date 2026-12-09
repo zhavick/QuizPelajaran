@@ -1,7 +1,8 @@
 # Dokumen Perencanaan & Brainstorming: Gamification & Duel Otak
 
-> **Status:** Tahap Perencanaan & Spesifikasi Final (Menunggu Persetujuan Mulai Pengembangan)  
-> **Target Backend:** ASP.NET Core 8 Minimal API + SignalR + PostgreSQL 16 (`Npgsql`)  
+> **Status:** Implementasi Selesai 100% — Fase G1 s.d. G9 Terverifikasi (69/69 Tests di SQLite & PostgreSQL 16 + Full Docker Stack Port `3388`)  
+> **Target Backend:** ASP.NET Core 8 Minimal API + SignalR + Rate Limiter + PostgreSQL 16 (`Npgsql 8.0.5`, 18 tabel) + SQLite Fallback  
+> **Bank Soal Siap Duel:** **1.977 soal PG `UMUM` unik** (7 kategori, 100% dilengkapi pembahasan untuk 💡 Fakta Ajaib) dari total **5.225 soal** ter-seed otomatis  
 > **Prinsip Utama:** Mempertahankan **100% Mode Belajar Siswa (`SD`/`SMP`/`SMA` + iPad 1 Safari iOS 5.1.1)** secara utuh dan terisolasi, sambil menghadirkan pengalaman **Duel Otak** modern bagi pengguna terdaftar **Ilmu Umum (`UMUM`)**.
 
 ---
@@ -35,7 +36,7 @@
    - Dilengkapi tombol **🎲 Acak Avatar** dan **Preset Instan** bagi pengguna yang ingin cepat. Konfigurasi tersimpan hemat (~150 byte) di `users.avatar_config_json`.
    - Item aksesoris & bingkai spesial terbuka otomatis dari **Level XP**, **Win Streak**, **Pro Tier**, atau prestasi **Hall of Fame Duel**.
 5. **Sistem Pertemanan, Matchmaking, Quick Emotes & Rematch**
-   - **Tantang Teman**: Cari lewat nama/email atau **Kode Teman unik** (`friend_code`), lihat status online real-time, rekor *Head-to-Head* (*"Kamu vs Budi: 5–3"*), tombol **Rematch**, dan **6 Quick Emotes non-toksik** (*👋 Halo!*, *👏 Keren!*, *😅 Hampir!*, *🔥 Seru!*, *🤔 Hmm...*, *🏆 GG!*).
+   - **Tantang Teman**: Cari lewat nama/email atau **Kode Teman unik** (`friend_code` berformat `QP-XXXXXX`), lihat status online real-time, rekor *Head-to-Head* (*"Kamu vs Budi: 5–3"*), tombol **Rematch**, dan **6 Quick Emotes non-toksik** yang divalidasi whitelist & di-throttle di server (*🍀 Semangat!*, *👏 Jawaban Keren!*, *🤔 Hmm... Sulit!*, *😮 Wah, Cepat Banget!*, *🔥 On Fire!*, *🤝 Pertandingan Seru!*).
    - **Lawan Acak (*Quick Match*)**: Matchmaking otomatis berdasarkan rentang rating Elo terdekat.
    - **Bot AI Fallback**: Jika dalam 10–15 detik tidak ada lawan manusia di antrean acak, sistem memasangkan pemain dengan **Bot AI realistis** (akurasi adaptif & jeda jawab alami).
 6. **Modul Hall of Fame Khusus Duel Otak / Quiz Duel *(Terpisah dari Hall of Fame Sekolah)***
@@ -112,10 +113,11 @@ Database **PostgreSQL 16** (`Npgsql`) sudah siap. Komponen tambahan yang diperlu
 ### D. Anti-Cheat & Persistensi State Per Soal
 - Seluruh soal ronde, urutan opsi teracak per pemain, waktu buka soal (`opened_at`), batas waktu (`deadline_at`), dan power-up aktif disimpan persisten di tabel **`duel_question_states`** sehingga tahan refresh browser & restart server.
 
-### E. Konfigurasi & Moderasi Admin Panel
-- **Modul 3 (Konfigurasi Aplikasi)**: `duel_enabled`, `duel_allow_students` (`false`), `duel_tactical_enabled`, `duel_rounds_count` (`6`), `duel_questions_per_round` (`3`), `duel_seconds_per_question` (`20`), `duel_bot_fallback`, `duel_bot_wait_seconds` (`12`), `duel_turn_timeout_hours` (`48`), `duel_max_active_matches` (`5`), `duel_friendly_ranked_daily_cap` (`3`), `duel_bot_elo_cap` (`1200`), `show_fun_fact_students`.
-- **Modul 6 (Bank Soal) & Modul 4 (Import/Export)**: field opsional `fun_fact` (*Fakta Ajaib*).
-- **Monitoring Duel & Moderasi Hall of Fame Duel**: pantau duel aktif/selesai, arsipkan musim Hall of Fame, reset/moderasi rating pemain curang (tercatat di Audit Trail).
+### E. Konfigurasi & Moderasi Admin Panel (7 Modul Terpadu)
+- **Modul 1 (Pengelolaan User)**: menampilkan badge Elo & rekor Duel + tombol **Reset Duel** (`POST /quiz/api/admin/users/{id}/reset-duel-rating`, tercatat di Audit Trail `RESET_DUEL_RATING`).
+- **Modul 3 (Konfigurasi Aplikasi)**: seluruh 13 pengaturan Duel (`duel_enabled`, `duel_allow_students` [`false`], `duel_tactical_enabled`, `duel_rounds_count` [`6`], `duel_questions_per_round` [`3`], `duel_seconds_per_question` [`20`], `duel_turn_timeout_hours` [`48`], `duel_bot_wait_seconds` [`12`], `duel_max_active_matches` [`5`], `duel_friendly_ranked_daily_cap` [`3`], `duel_bot_elo_cap` [`1200`], `duel_hof_archive_enabled` [`true`], dan `show_fun_fact_students` [`false`]).
+- **Modul 6 (Bank Soal) & Modul 4 (Import/Export)**: field opsional `fun_fact` (*💡 Fakta Ajaib*) lengkap dengan indikator status di tabel soal (otomatis fallback ke `sample_answer`/pembahasan).
+- **Modul 7 (Monitoring Duel & Moderasi Hall of Fame Duel)**: KPI live Duel (`GET /quiz/api/admin/duels/stats`), daftar pertandingan berpagination (`GET /quiz/api/admin/duels`), pemicu manual arsip juara musiman (`POST /quiz/api/admin/duels/hall-of-fame/snapshot`, tercatat di Audit Trail `ARCHIVE_HOF`), serta statistik seluruh **18 tabel** PostgreSQL/SQLite.
 
 ---
 

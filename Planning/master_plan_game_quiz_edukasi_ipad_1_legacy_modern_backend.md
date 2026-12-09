@@ -1,7 +1,10 @@
-# Master Plan: Aplikasi Game Quiz Edukasi (SD – SMA)
-**Target Klien Utama:** Apple iPad Generasi 1 (Mobile Safari iOS 5.1.1 — 1024×768) & Perangkat Modern (Responsive)  
-**Target Panel Admin:** Browser Desktop/Mobile Modern (Chrome, Edge, Safari Modern)  
-**Arsitektur Backend:** .NET Minimal API + SQLite (Single-File Database)
+# Master Plan: Aplikasi Game Quiz Edukasi (SD – SMA & Ilmu Umum / Duel Otak)
+**Status:** ✅ Terimplementasi Penuh (Fase 1–12 & Gamifikasi Fase G1–G9 — **69/69 Tests Passed** di SQLite & PostgreSQL 16 + Live Docker Stack Port `3388`)  
+**Target Klien Belajar Siswa:** Apple iPad Generasi 1 (Mobile Safari iOS 5.1.1 — 1024×768) & Perangkat Modern (`/quiz/` — 100% ES5 & CSS Klasik)  
+**Target Klien Arena Duel Otak:** Browser Modern Mobile/Desktop + PWA (`/duel/` — khusus `UMUM`, terisolasi penuh dari siswa)  
+**Target Panel Admin:** Browser Desktop/Mobile Modern (`/quiz/admin/` — 7 Modul Terpadu)  
+**Arsitektur Backend:** ASP.NET Core 8 Minimal API + SignalR + Rate Limiter + PostgreSQL 16 (`Npgsql`, 18 Tabel) + SQLite Fallback  
+**Dokumen Pendamping:** [Dev_Step.md](./Dev_Step.md), [Gamification.md](./Gamification.md), & [Dev_Step_Gamification.md](./Dev_Step_Gamification.md)
 
 ---
 
@@ -416,7 +419,12 @@ Agar guru atau admin dapat menyiapkan bank soal secara offline di **Microsoft Ex
    * Membangun antarmuka admin modern untuk pengelolaan jenjang, mata pelajaran (termasuk `essay_mode`), semester & bab (`early_mid`/`mid_late`), bank soal, pratinjau gambar, wizard import CSV/Excel (unduh template, unggah, preview validasi baris, konfirmasi simpan), export bank soal, manajemen data siswa terdaftar (sekolah, kelas, wali kelas, sisa nyawa), serta rekap bintang & Hall of Fame.
 5. **Tahap 5 — Deployment & Reverse Proxy:**
    * Menjalankan aplikasi sebagai service `systemd` pada server Linux ARM64 dan mengonfigurasi Nginx pada rute HTTP agar dapat langsung diakses oleh Safari iPad 1 maupun perangkat modern tanpa kendala SSL.
-6. **Tahap 6 — Kustomisasi SDIT Darul Hikmah & Bank Soal Masif (2.160 Soal):**
-   * Penyesuaian kurikulum khusus SDIT Darul Hikmah (Kelas 1–3, 9 mata pelajaran per jenjang: Matematika SD, Bahasa Indonesia SD, Pendidikan Pancasila SD, IPAS SD, Bahasa Inggris SD, PJOK SD, Seni Budaya SD, Fiqih SD, dan Pendidikan Lingkungan dan Budaya Jakarta / PLBJ SD).
-   * Total 27 mata pelajaran, 108 bab, dengan 20 soal per bab (18 Pilihan Ganda + 2 Esai) menghasilkan 2.160 butir soal lengkap di `BankSoal/bank_soal_sdit_darul_hikmah_2160_soal_20_per_bab.csv` serta paket khusus `BankSoal/bank_soal_pancasila_dan_plbj_480_soal.csv`.
-   * Integrasi pembagian visual Semester 1 (Ganjil) & Semester 2 (Genap) serta filter dropdown kelas responsif di antarmuka iPad 1.
+6. **Tahap 6 — Kustomisasi SDIT Darul Hikmah & Bank Soal Masif (2.880+ Soal):**
+   * Penyesuaian kurikulum khusus SDIT Darul Hikmah (Kelas 1–3, 11 mata pelajaran inti + 3 mapel tambahan Kelas 2: *Aqidah Akhlak*, *Al-Qur'an Hadits*, *Informatika/TIK*), total 144 bab × 20 soal/bab (18 PG + 2 Esai) dilengkapi 42 gambar `.jpg` ramah iPad 1, pembagian visual Semester 1 (Ganjil), Semester 2 (Genap), dan **Ujian Akhir (Ganjil + Genap acak)**.
+7. **Tahap 7 — Ilmu Umum Profesional (`1.977` PG), Pro Tier 98%, Kenaikan Jenjang, & Migrasi PostgreSQL 16:**
+   * Penambahan akses **Ilmu Umum (`UMUM`)** dengan Dashboard khusus, 3 pilihan sesi (`30/50/70` soal PG dengan pengali bintang `1×/2×/3×`), sistem kenaikan tingkat otomatis (*Beginner Pro → Advance Pro 49% → Expert Pro 98%*), laporan kelulusan otomatis siswa (`user_graduations`), serta total **1.977 soal PG `UMUM` unik** (1.200 dasar + 277 Cerdas Cermat + 500 Kontemporer).
+   * Migrasi database utama ke **PostgreSQL 16 (`Npgsql 8.0.5`)** dengan fallback otomatis SQLite, pengerasan login Admin (`username` + `password` eksplisit), serta deployment **Docker Compose 3 kontainer** (`quizapp-postgres`, `quizapp-api`, `quizapp-nginx`).
+8. **Tahap 8 — Gamifikasi & Arena Duel Otak (`/duel/` PWA, SignalR Real-Time, Avatar SVG, Hall of Fame Duel & Admin 7 Modul):**
+   * Diuraikan lengkap di [Gamification.md](./Gamification.md) dan [Dev_Step_Gamification.md](./Dev_Step_Gamification.md): skema **18 tabel**, **Modul Pembentukan Avatar SVG Modular** (6 layer + 12 preset + *unlockables*), sistem Pertemanan (`friend_code`, *Head-to-Head*), **Duel 6 Ronde × 3 PG** Mode Klasik & Mode Taktis (5 kartu *server-authoritative*), Penilaian 3 Lapis (Skor/Speed Bonus, Elo Anti-Win-Trading & Bot Cap `1200`, XP/Level/9 Achievements), **10 Persona Bot AI**, **💡 Fakta Ajaib**, **Hall of Fame Khusus Duel Otak** (5 kategori × 3 periode + arsip legenda musiman), **SignalR Real-Time (`/quiz/hubs/duel`)**, *Background Workers*, *Rate Limiting*, klien modern & PWA **`/duel/`** (bebas CDN luar), serta **Panel Admin 7 Modul** (termasuk Monitoring Duel & Moderasi Hall of Fame).
+9. **Tahap 9 — Audit Isolasi, Pengujian Penuh (`69/69`) & Validasi Docker Stack Port `3388`:**
+   * Seluruh 69 tes otomatis (`Phase1`–`Phase11`) lulus di SQLite & PostgreSQL 16, `10/10` file JS lulus `node --check`, `Phase5LegacyClientAuditTests` menjamin `/quiz/` 100% aman untuk iPad 1 Safari iOS 5.1.1, dan seluruh layanan (`/quiz/`, `/duel/`, `/quiz/admin/`, & WebSocket `/quiz/hubs/duel`) terverifikasi sehat melalui Nginx Port `3388`.

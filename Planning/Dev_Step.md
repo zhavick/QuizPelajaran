@@ -1,9 +1,11 @@
-# Tahapan Pengembangan (Development Steps): Game Quiz Edukasi (SD – SMA)
+# Tahapan Pengembangan (Development Steps): Game Quiz Edukasi (SD – SMA & Ilmu Umum / Duel Otak)
 
-**Dokumen Referensi:** [master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md](./master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md)  
-**Target Klien Utama:** Apple iPad 1 (Safari iOS 5.1.1 — 1024×768) & Browser Modern (Responsive Legacy-Safe)  
-**Target Admin Panel:** Browser Desktop/Mobile Modern  
-**Stack:** .NET Minimal API + SQLite + HTML/CSS2.1+MediaQuery/ES5 Murni
+> **Status:** ✅ Selesai 100% (Fase 1–12 & Gamifikasi Fase G1–G9 — **69/69 Tests Passed** di SQLite & PostgreSQL 16 + Full Docker Stack Port `3388`)  
+**Dokumen Referensi:** [master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md](./master_plan_game_quiz_edukasi_ipad_1_legacy_modern_backend.md), [Gamification.md](./Gamification.md), & [Dev_Step_Gamification.md](./Dev_Step_Gamification.md)  
+**Target Klien Belajar Siswa:** Apple iPad 1 (Safari iOS 5.1.1 — 1024×768) & Browser Modern (`/quiz/` — 100% ES5 & CSS Klasik)  
+**Target Klien Arena Duel Otak:** Browser Modern Mobile/Desktop + PWA (`/duel/` — khusus `UMUM`, terisolasi dari siswa)  
+**Target Admin Panel:** Browser Desktop/Mobile Modern (`/quiz/admin/` — 7 Modul Terpadu)  
+**Stack:** ASP.NET Core 8 Minimal API + SignalR + Rate Limiter + PostgreSQL 16 (`Npgsql`, 18 tabel) + SQLite Fallback + Nginx WebSocket Proxy
 
 ---
 
@@ -268,3 +270,38 @@
 - [x] 10 tabel SQLite + migrasi aman tabel `users` lama lolos di `Phase1DatabaseTests`.
 - [x] Audit ES5 & CSS klasik iPad 1 tetap 100% hijau di `Phase5LegacyClientAuditTests`.
 - [x] Alur Ilmu Umum & promosi kelulusan `SD Kelas 6 -> SMP Kelas 7` teruji E2E di `Phase7EndToEndHttpTests` (**60/60 Passed**).
+
+---
+
+## Fase 11 — Migrasi PostgreSQL 16, Pengerasan Auth, Ujian Akhir, & Perluasan Bank Soal `UMUM` (1.977 PG)
+**Tujuan:** Memigrasikan lapisan database utama ke **PostgreSQL 16** (dengan fallback SQLite otomatis), menyempurnakan UX & keamanan akun siswa/admin, menambahkan mode **Ujian Akhir**, serta memperkaya bank soal `UMUM` hingga 1.977 soal PG unik.
+
+### Langkah Pengerjaan
+1. **Migrasi PostgreSQL 16 & Docker Compose 3 Kontainer (`Db.cs`, `Schema.cs`, `docker-compose.yml`):**
+   * Abstraksi ADO.NET universal (`DbConnection` / `DbTransaction`) mendukung `Npgsql 8.0.5` (PostgreSQL 16) dan `Microsoft.Data.Sqlite` (fallback lokal) dengan `RETURNING id` dan deteksi `23505`/`23503`/`23514`.
+   * Menjalankan 3 kontainer terintegrasi: `quizapp-postgres` (`postgres:16-alpine`, port host `5433`), `quizapp-api` (port `1736`), dan `quizapp-nginx` (port `3388`).
+2. **Pengerasan Autentikasi & Mode Ujian Akhir:**
+   * Penambahan kolom **Konfirmasi Password** pada pendaftaran siswa & penyembunyian dropdown ganti kelas untuk akun siswa kelas tertentu.
+   * Penambahan tab **Ujian Akhir (Semester 1 + Semester 2 acak)** di `/quiz/` dan judul `app_name` dinamis di seluruh halaman.
+   * Login Panel Admin mewajibkan **Username + Password** secara eksplisit (`400 BadRequest` bila salah satu kosong).
+3. **Perluasan Bank Soal `UMUM` menjadi 1.977 Soal PG Unik (7 Kategori):**
+   * Penambahan **277 soal Cerdas Cermat Pengetahuan Umum** (`seed_ilmu_umum_cerdas_cermat.csv`, telah diverifikasi faktanya) + **500 soal kontemporer & teori klasik era modern** (`seed_kontemporer_500.csv`) yang tersebar di seluruh 7 kategori `UMUM` (total **5.225 soal** ter-seed di seluruh sistem, 100% dilengkapi pembahasan).
+
+### Checklist Selesai Fase 11
+- [x] Pengujian E2E terhadap kontainer **PostgreSQL 16** live lulus di `Phase8PostgreSqlTests`.
+- [x] Bank soal `UMUM` mencapai 1.977 soal PG unik siap Solo Pro dan persiapan Duel Otak.
+
+---
+
+## Fase 12 — Ekspansi Gamifikasi & Arena Duel Otak (Fase G1 s.d. Fase G9)
+**Tujuan:** Menghadirkan ekosistem kompetitif **Duel Otak / Quiz Duel** lengkap bagi pengguna `UMUM` tanpa mengganggu atau mencampuri mode belajar siswa (`SD`/`SMP`/`SMA` + iPad 1).
+
+### Ringkasan Deliverables (Detail lengkap di [Dev_Step_Gamification.md](./Dev_Step_Gamification.md))
+* **Fase G1 & G2:** Perluasan skema menjadi **18 tabel** PostgreSQL/SQLite, 13 pengaturan `duel_*`, kolom `fun_fact` (*💡 Fakta Ajaib*), **Modul Pembentukan Avatar SVG Modular** (6 layer + 12 preset + item *unlockable*), sistem **Pertemanan** (`friend_code`, *Head-to-Head*), dan guard isolasi ketat `AuthHelper.RequireDuelEligible` (`403` untuk siswa).
+* **Fase G3 & G4:** Mesin **Duel 6 Ronde × 3 PG (18 soal unik)** Mode Klasik & **Mode Taktis** (5 kartu *server-authoritative*: `50:50`, `2× Poin`, `+10s`, `Statistik`, `Perisai`), Penilaian 3 Lapis (*Match Score + Speed Bonus*, *Elo Anti-Win-Trading & Bot Cap 1200*, *XP/Level/9 Achievements*), **10 Persona Bot AI**, dan `duel_question_states` anti-reset timer saat refresh.
+* **Fase G5 & G6:** **Modul Hall of Fame Khusus Duel Otak** (5 kategori × 3 periode, Podium Top 3, `myStanding`, & arsip legenda musiman `duel_hall_of_fame_seasons` + `SEASON_CHAMPION`), **SignalR Real-Time Hub (`/quiz/hubs/duel`)**, 6 *Quick Emotes* non-toksik, *Background Workers* (Matchmaking + Bot fallback 12 dtk + WO expiry + arsip musiman), *Rate Limiting* (`429`), dan proxy WebSocket di `Deployment/nginx.conf`.
+* **Fase G7, G8 & G9:** Klien modern & PWA **`/duel/`** (bebas CDN luar, klien SignalR lokal, Avatar Builder `<dialog>`), pintasan `⚔️ Arena Duel Otak` khusus Dashboard `UMUM`, **Panel Admin 7 Modul** (Kebijakan Duel, Fakta Ajaib, Monitoring Duel, pemicu arsip HoF & Reset Duel Rating), serta verifikasi akhir **69/69 tes lulus** di SQLite & PostgreSQL 16 + validasi live 3 kontainer Docker di Port `3388`.
+
+### Checklist Selesai Fase 12
+- [x] Seluruh Fase G1–G9 selesai 100% dan terverifikasi (`Phase1`–`Phase11`: **69/69 Passed**, `10/10` file JS lulus `node --check`).
+- [x] Stack 3 kontainer Docker (`quizapp-postgres`, `quizapp-api`, `quizapp-nginx`) sehat & WebSocket SignalR aktif melalui Nginx Port `3388`.

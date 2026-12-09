@@ -1,6 +1,6 @@
- P# Bank Soal & Panduan Import Data Kuis — SDIT Darul Hikmah
+# Bank Soal & Panduan Import Data Kuis — SDIT Darul Hikmah & Ilmu Umum (Duel Otak)
 
-Folder ini berisi format template dan contoh data bank soal yang dapat diimpor langsung oleh Admin ke dalam sistem **QuizApp** melalui Dashboard Admin (`/quiz/admin`).
+Folder ini berisi format template dan seluruh master data bank soal (**total 5.225 soal ter-seed otomatis**, termasuk **1.977 soal PG `UMUM`** untuk Solo Pro & **Arena Duel Otak**) yang dapat diimpor langsung oleh Admin ke dalam sistem **QuizApp** melalui Dashboard Admin (`/quiz/admin/`).
 
 ---
 
@@ -57,7 +57,7 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
 | No | Nama Kolom | Wajib | Keterangan & Aturan Nilai |
 |:---|:---|:---:|:---|
 | 1 | `id` | Tidak | Kosongkan untuk soal baru. Isi ID jika ingin memperbarui (*update*) soal lama. |
-| 2 | `jenjang` | **Ya** | `SD`, `SMP`, atau `SMA`. |
+| 2 | `jenjang` | **Ya** | `SD`, `SMP`, `SMA`, atau `UMUM`. |
 | 3 | `mata_pelajaran` | **Ya** | Nama mapel, contoh: `Fiqih SD Kelas 1`, `Bahasa Indonesia SD Kelas 1`. |
 | 4 | `semester` | **Ya** | `1` (Ganjil) atau `2` (Genap). |
 | 5 | `periode_semester` | **Ya** | `awal_tengah` (Materi UTS/PTS) atau `tengah_akhir` (Materi UAS/PAS). |
@@ -72,14 +72,15 @@ Folder ini berisi format template dan contoh data bank soal yang dapat diimpor l
 | 14 | `pembahasan` | Tidak | Penjelasan jawaban yang muncul saat evaluasi belajar. |
 | 15 | `poin` | **Ya** | Bobot nilai per soal (standar: 100 untuk PG/BS, 150 untuk ESAI). |
 | 16 | `gambar` | Tidak | Path gambar bawaan (`/quiz/img/nama_file.jpg`), path upload (`/uploads/...`), URL `http(s)://`, atau nama file gambar dalam paket `.zip` (opsional). |
+| 17 | `fakta_ajaib` / `fun_fact` | Tidak | Fakta menarik singkat (1–2 kalimat) yang tampil sebagai kartu **💡 Fakta Ajaib** setelah pemain menjawab pada **Arena Duel Otak**. Jika dikosongkan, sistem otomatis menggunakan kolom `pembahasan` sebagai fallback. |
 
 ---
 
 ## 3. Cara Mengimpor Soal via Dashboard Admin
 
 1. Buka browser dan akses halaman admin: **`http://localhost:3388/quiz/admin/`** (atau port server yang berjalan).
-2. Masukkan password admin (default: `admin123`).
-3. Pilih menu tab **`Import / Export`**.
+2. Masukkan **Username Admin** (default: `admin`) dan **Password Admin** (default: `admin123`).
+3. Pilih menu tab **`4. Import & Export`**.
 4. Di bagian **Unggah File**, pilih file `bank_soal_sdit_darul_hikmah_20_soal_per_bab.csv` (atau file CSV/Excel yang telah disiapkan).
 5. Klik **`Upload & Pratinjau`**.
 6. Sistem akan menampilkan tabel **Preview Validasi** dengan indikator baris valid (berwarna hijau).
